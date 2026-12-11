@@ -1,0 +1,1586 @@
+// CHRONO PRISM — Full 3-Location Engine, 9 Exclusive Abilities, Pause & Controls Settings
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // UI Elements
+  const hud = document.getElementById('hud');
+  const abilityBar = document.getElementById('abilityBar');
+  const touchControls = document.getElementById('touchControls');
+  const startOverlay = document.getElementById('startOverlay');
+  const pauseOverlay = document.getElementById('pauseOverlay');
+  const levelsOverlay = document.getElementById('levelsOverlay');
+  const settingsOverlay = document.getElementById('settingsOverlay');
+  const victoryOverlay = document.getElementById('victoryOverlay');
+
+  const locBadge = document.getElementById('locBadge');
+  const levelBadge = document.getElementById('levelBadge');
+  const levelNameEl = document.getElementById('levelName');
+  const shardCounter = document.getElementById('shardCounter');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const finalTimeEl = document.getElementById('finalTime');
+  const pauseLevelInfo = document.getElementById('pauseLevelInfo');
+
+  const abilEls = [
+    { pill: document.getElementById('indAbil1'), cap: document.getElementById('keyCap1'), lbl: document.getElementById('abilLabel1'), tBtn: document.getElementById('tBtnAbil1'), tIcon: document.getElementById('tIcon1'), tSub: document.getElementById('tSub1') },
+    { pill: document.getElementById('indAbil2'), cap: document.getElementById('keyCap2'), lbl: document.getElementById('abilLabel2'), tBtn: document.getElementById('tBtnAbil2'), tIcon: document.getElementById('tIcon2'), tSub: document.getElementById('tSub2') },
+    { pill: document.getElementById('indAbil3'), cap: document.getElementById('keyCap3'), lbl: document.getElementById('abilLabel3'), tBtn: document.getElementById('tBtnAbil3'), tIcon: document.getElementById('tIcon3'), tSub: document.getElementById('tSub3') }
+  ];
+
+  // Buttons & Settings controls
+  const btnPlay = document.getElementById('btnPlay');
+  const btnContinue = document.getElementById('btnContinue');
+  const btnStartLevels = document.getElementById('btnStartLevels');
+  const btnStartSettings = document.getElementById('btnStartSettings');
+
+  const btnRestart = document.getElementById('btnRestart');
+  const btnSettingsHud = document.getElementById('btnSettingsHud');
+  const btnPause = document.getElementById('btnPause');
+  const btnMute = document.getElementById('btnMute');
+
+  const btnResume = document.getElementById('btnResume');
+  const btnPauseRestart = document.getElementById('btnPauseRestart');
+  const btnPauseLevels = document.getElementById('btnPauseLevels');
+  const btnPauseSettings = document.getElementById('btnPauseSettings');
+  const btnPauseMenu = document.getElementById('btnPauseMenu');
+
+  const locTabsEl = document.getElementById('locTabs');
+  const locAbilSummary = document.getElementById('locAbilitySummary');
+  const levelsGrid = document.getElementById('levelsGrid');
+  const btnCloseLevels = document.getElementById('btnCloseLevels');
+  const btnUnlockAll = document.getElementById('btnUnlockAll');
+  const btnResetProgress = document.getElementById('btnResetProgress');
+
+  const bindingsListEl = document.getElementById('bindingsList');
+  const selTouchMode = document.getElementById('selTouchMode');
+  const rngTouchScale = document.getElementById('rngTouchScale');
+  const lblTouchScale = document.getElementById('lblTouchScale');
+  const rngVolume = document.getElementById('rngVolume');
+  const lblVolume = document.getElementById('lblVolume');
+  const btnResetBindings = document.getElementById('btnResetBindings');
+  const btnCloseSettings = document.getElementById('btnCloseSettings');
+
+  const btnPlayAgain = document.getElementById('btnPlayAgain');
+  const btnVictoryLevels = document.getElementById('btnVictoryLevels');
+
+  // Physics Constants
+  const LOGICAL_W = 960;
+  const LOGICAL_H = 540;
+  const GRAVITY = 1500;
+  const MAX_FALL = 780;
+  const MOVE_SPEED = 290;
+  const JUMP_VEL = 570;
+  const COYOTE_TIME = 0.11;
+  const JUMP_BUFFER = 0.12;
+  const ANCHOR_MAX_TIME = 12.0;
+  const DASH_SPEED = 680;
+  const DASH_DURATION = 0.21;
+  const DASH_COOLDOWN = 0.8;
+  const STASIS_DURATION = 3.5;
+  const STASIS_COOLDOWN = 1.0;
+  const AERO_DURATION = 3.4;
+  const AERO_MAX = 2;
+  const HOOK_RANGE = 440;
+  const HOOK_SPEED = 680;
+  const SHIELD_DURATION = 2.2;
+  const SHIELD_COOLDOWN = 1.5;
+
+  // Bindings & Settings
+  const DEFAULT_BINDINGS = {
+    left:     ['ArrowLeft', 'KeyA'],
+    right:    ['ArrowRight', 'KeyD'],
+    jump:     ['Space', 'KeyW', 'ArrowUp'],
+    ability1: ['KeyE', 'ShiftLeft'],
+    ability2: ['KeyQ'],
+    ability3: ['KeyG', 'KeyF'],
+    restart:  ['KeyR'],
+    pause:    ['Escape', 'KeyP']
+  };
+
+  const ACTION_LABELS = {
+    left:     'Движение влево',
+    right:    'Движение вправо',
+    jump:     'Прыжок',
+    ability1: 'Способность 1 (Фаза / Рывок / Ступень)',
+    ability2: 'Способность 2 (Якорь / Стазис / Гарпун)',
+    ability3: 'Способность 3 (Грав / Свап / Щит)',
+    restart:  'Рестарт уровня',
+    pause:    'Пауза / Меню'
+  };
+
+  let bindings = loadBindings();
+  let touchMode = localStorage.getItem('cp_touch_mode') || 'auto'; // 'auto' | 'on' | 'off'
+  let touchScale = parseInt(localStorage.getItem('cp_touch_scale') || '100', 10);
+  let listeningAction = null;
+  let settingsReturnTo = 'start'; // 'start' | 'pause' | 'playing'
+  let levelsReturnTo = 'start';   // 'start' | 'pause' | 'victory'
+  let selectedLocTab = 1;
+
+  function loadBindings() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('cp_bindings') || 'null');
+      if (raw && typeof raw === 'object') {
+        const merged = {};
+        for (const k of Object.keys(DEFAULT_BINDINGS)) {
+          merged[k] = Array.isArray(raw[k]) && raw[k].length ? raw[k] : [...DEFAULT_BINDINGS[k]];
+        }
+        return merged;
+      }
+    } catch {}
+    return structuredClone(DEFAULT_BINDINGS);
+  }
+
+  function saveBindings() {
+    localStorage.setItem('cp_bindings', JSON.stringify(bindings));
+  }
+
+  function formatKeyCode(code) {
+    return code
+      .replace(/^Key/, '')
+      .replace(/^Arrow/, 'Стрелка ')
+      .replace('ShiftLeft', 'L-Shift')
+      .replace('ShiftRight', 'R-Shift')
+      .replace('Space', 'Space')
+      .replace('Escape', 'Esc');
+  }
+
+  function matchesAction(code, action) {
+    return bindings[action] && bindings[action].includes(code);
+  }
+
+  // Progress & State
+  let unlockedLevel = Math.max(1, parseInt(localStorage.getItem('cp_unlocked') || '1', 10));
+  let bestTimes = {};
+  try {
+    bestTimes = JSON.parse(localStorage.getItem('cp_best') || '{}');
+  } catch {
+    bestTimes = {};
+  }
+
+  let currentLevelIdx = 0;
+  let level = null;
+  let locMeta = null;
+  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory'
+  let totalRunTime = 0;
+  let levelTime = 0;
+  let pulseClock = 0;
+
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
+  const keys = { left: false, right: false };
+  const touchState = { left: false, right: false };
+  let jumpBufferTimer = 0;
+
+  // World & Ability States
+  let player = null;
+  let shards = [];
+  let movingPlats = [];
+  let brokenWalls = new Set();
+  let openGates = new Set();
+  let latchedGates = new Set();
+  let particles = [];
+  let screenShake = 0;
+  let camera = { x: 0, y: 0 };
+
+  // Loc 1 state
+  let phase = 'cyan';
+  let gravDir = 1;
+  let gravReady = true;
+  let anchor = null;
+
+  // Loc 2 state
+  let dashTimer = 0;
+  let dashCd = 0;
+  let stasisTimer = 0;
+  let stasisCd = 0;
+  let swapCube = null; // { x, y, w, h, vx, vy, state: 'world'|'swapped' }
+
+  // Loc 3 state
+  let aeroPlats = []; // [{ x, y, w, h, timer }]
+  let hookState = null; // { tx, ty }
+  let shieldTimer = 0;
+  let shieldCd = 0;
+  let reflectedRays = []; // visual beams
+
+  const stars = Array.from({ length: 75 }, () => ({
+    x: Math.random() * 2400,
+    y: Math.random() * 900,
+    r: 0.8 + Math.random() * 1.8,
+    a: 0.2 + Math.random() * 0.5
+  }));
+
+  // Resize & DPR handling
+  let viewScale = 1;
+  let viewOffsetX = 0;
+  let viewOffsetY = 0;
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    viewScale = Math.min(w / LOGICAL_W, h / LOGICAL_H);
+    viewOffsetX = (w - LOGICAL_W * viewScale) * 0.5;
+    viewOffsetY = (h - LOGICAL_H * viewScale) * 0.5;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function applyTouchSettings() {
+    document.documentElement.style.setProperty('--touch-scale', String(touchScale / 100));
+    const shouldShow = touchMode === 'on' || (touchMode === 'auto' && isTouchDevice);
+    if (gameState === 'playing') {
+      touchControls.classList.toggle('hidden', !shouldShow);
+    } else {
+      touchControls.classList.add('hidden');
+    }
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function saveProgress() {
+    localStorage.setItem('cp_unlocked', String(unlockedLevel));
+    localStorage.setItem('cp_best', JSON.stringify(bestTimes));
+  }
+
+  function spawnParticles(x, y, color, count = 14, speed = 180) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.8) * speed;
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.35 + Math.random() * 0.3,
+        maxLife: 0.65,
+        r: 2 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function loadLevel(idx, resetTotal = false) {
+    currentLevelIdx = idx;
+    level = window.GAME_LEVELS[idx];
+    locMeta = window.LOCATIONS.find((l) => l.id === level.location);
+    if (resetTotal) totalRunTime = 0;
+    levelTime = 0;
+    pulseClock = 0;
+
+    player = {
+      x: level.spawn.x,
+      y: level.spawn.y,
+      w: 26,
+      h: 34,
+      vx: 0,
+      vy: 0,
+      onGround: false,
+      coyote: 0,
+      facing: 1,
+      dead: false,
+      deathTimer: 0
+    };
+
+    // Reset all ability states cleanly
+    phase = 'cyan';
+    gravDir = 1;
+    gravReady = true;
+    anchor = null;
+
+    dashTimer = 0;
+    dashCd = 0;
+    stasisTimer = 0;
+    stasisCd = 0;
+    swapCube = null;
+
+    aeroPlats = [];
+    hookState = null;
+    shieldTimer = 0;
+    shieldCd = 0;
+    reflectedRays = [];
+
+    brokenWalls = new Set();
+    openGates = new Set();
+    latchedGates = new Set();
+    particles = [];
+    jumpBufferTimer = 0;
+
+    shards = level.shards.map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
+    movingPlats = (level.movingPlatforms || []).map((m) => ({
+      ...m, startX: m.x, startY: m.y, t: 0, vx: 0, vy: 0
+    }));
+
+    camera.x = Math.max(0, Math.min(level.width - LOGICAL_W, player.x - LOGICAL_W * 0.4));
+    camera.y = Math.max(0, Math.min(level.height - LOGICAL_H, player.y - LOGICAL_H * 0.5));
+
+    applyTouchSettings();
+    updateHUD();
+  }
+
+  function updateHUD() {
+    if (!level || !locMeta) return;
+    locBadge.textContent = `ЛОК ${locMeta.id}/3`;
+    locBadge.style.color = locMeta.palette.accent;
+    levelBadge.textContent = `УР ${level.id}/${window.GAME_LEVELS.length}`;
+    levelNameEl.textContent = level.name;
+    const got = shards.filter((s) => s.collected).length;
+    shardCounter.textContent = `◆ ${got}/${shards.length}`;
+    timerDisplay.textContent = formatTime(totalRunTime);
+
+    const keyActions = ['ability1', 'ability2', 'ability3'];
+    locMeta.abilities.forEach((ab, i) => {
+      const ui = abilEls[i];
+      const unlocked = level.unlockedAbilities[i];
+      const primaryKey = formatKeyCode(bindings[keyActions[i]][0]);
+      ui.cap.textContent = primaryKey;
+      ui.tIcon.textContent = ab.icon;
+      ui.tSub.textContent = ab.label;
+
+      let statusText = ab.label;
+      let cls = `ability-pill ${ab.colorClass}`;
+      let tOpacity = unlocked ? '1' : '0.28';
+
+      if (!unlocked) {
+        cls = 'ability-pill ability-locked';
+        statusText = `${ab.label}: ЗАКРЫТО`;
+      } else if (level.location === 1) {
+        if (i === 0) {
+          cls = `ability-pill ${phase === 'cyan' ? 'abil-cyan' : 'abil-magenta'}`;
+          statusText = `ФАЗА: ${phase === 'cyan' ? 'ЦИАН' : 'МАДЖЕНТА'}`;
+        } else if (i === 1) {
+          statusText = anchor ? `ВОЗВРАТ (${anchor.timer.toFixed(1)}с)` : 'ЯКОРЬ: ГОТОВ';
+          if (anchor) cls += ' ability-active';
+        } else {
+          statusText = `ГРАВИТАЦИЯ: ${gravDir === 1 ? '↓' : '↑'}`;
+        }
+      } else if (level.location === 2) {
+        if (i === 0) {
+          statusText = dashTimer > 0 ? 'РЫВОК!' : dashCd > 0 ? `РЫВОК (${dashCd.toFixed(1)}с)` : 'РЫВОК: ГОТОВ';
+          if (dashTimer > 0) cls += ' ability-active';
+        } else if (i === 1) {
+          statusText = stasisTimer > 0 ? `СТАЗИС (${stasisTimer.toFixed(1)}с)` : stasisCd > 0 ? `КД (${stasisCd.toFixed(1)}с)` : 'СТАЗИС: ГОТОВ';
+          if (stasisTimer > 0) cls += ' ability-active';
+        } else {
+          statusText = !swapCube ? 'КУБ: ГОТОВ' : swapCube.state === 'world' ? 'КУБ: ОБМЕН!' : 'КУБ: ВЕРНУТЬ';
+          if (swapCube) cls += ' ability-active';
+        }
+      } else if (level.location === 3) {
+        if (i === 0) {
+          statusText = `СТУПЕНЬ (${aeroPlats.length}/${AERO_MAX})`;
+        } else if (i === 1) {
+          const near = findNearestGrapple();
+          statusText = hookState ? 'ПРИТЯЖЕНИЕ!' : near ? 'ГАРПУН: ЦЕЛЬ!' : 'ГАРПУН: НЕТ ЦЕЛИ';
+          if (hookState || near) cls += ' ability-active';
+        } else {
+          statusText = shieldTimer > 0 ? `ЩИТ (${shieldTimer.toFixed(1)}с)` : shieldCd > 0 ? `КД (${shieldCd.toFixed(1)}с)` : 'ЩИТ: ГОТОВ';
+          if (shieldTimer > 0) cls += ' ability-active';
+        }
+      }
+
+      ui.pill.className = cls;
+      ui.lbl.textContent = statusText;
+      ui.tBtn.className = `t-btn t-abil ${ab.colorClass}`;
+      ui.tBtn.style.opacity = tOpacity;
+    });
+  }
+
+  function findNearestGrapple() {
+    if (!level || !level.grapplePoints || !player) return null;
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    let best = null;
+    let bestDist = HOOK_RANGE;
+    for (const gp of level.grapplePoints) {
+      const d = Math.hypot(gp.x - px, gp.y - py);
+      if (d < bestDist && d > 24) {
+        bestDist = d;
+        best = gp;
+      }
+    }
+    return best;
+  }
+
+  // Unified Ability Dispatcher (strictly isolated by location!)
+  function triggerJump() {
+    if (gameState !== 'playing' || player.dead) return;
+    if (hookState) {
+      // Launch off grapple hook
+      hookState = null;
+      player.vy = -JUMP_VEL * 0.9;
+      window.soundEngine.jump();
+      return;
+    }
+    jumpBufferTimer = JUMP_BUFFER;
+  }
+
+  function triggerAbility(slot) {
+    if (gameState !== 'playing' || player.dead || !level) return;
+    if (!level.unlockedAbilities[slot]) return;
+
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+
+    if (level.location === 1) {
+      if (slot === 0) {
+        phase = phase === 'cyan' ? 'magenta' : 'cyan';
+        window.soundEngine.phase(phase === 'cyan');
+        spawnParticles(px, py, phase === 'cyan' ? '#22d3ee' : '#f472b6', 16, 200);
+      } else if (slot === 1) {
+        if (!anchor) {
+          anchor = { x: player.x, y: player.y, w: player.w, h: player.h, timer: ANCHOR_MAX_TIME };
+          window.soundEngine.anchorDrop();
+          spawnParticles(px, py, '#fbbf24', 18, 170);
+        } else {
+          spawnParticles(px, py, '#fbbf24', 16, 200);
+          player.x = anchor.x;
+          player.y = anchor.y;
+          player.vx = 0;
+          player.vy = 0;
+          anchor = null;
+          gravReady = true;
+          window.soundEngine.anchorRecall();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fef08a', 20, 220);
+        }
+      } else if (slot === 2) {
+        if (!gravReady && !player.onGround) return;
+        gravDir *= -1;
+        gravReady = false;
+        player.onGround = false;
+        player.vy = Math.max(-200, Math.min(200, player.vy * 0.25));
+        window.soundEngine.gravFlip(gravDir === -1);
+        spawnParticles(px, py, '#a78bfa', 16, 190);
+      }
+    } else if (level.location === 2) {
+      if (slot === 0) {
+        // DASH
+        if (dashCd > 0 || dashTimer > 0) return;
+        dashTimer = DASH_DURATION;
+        dashCd = DASH_COOLDOWN;
+        player.vy = 0;
+        window.soundEngine.dash();
+        spawnParticles(px, py, '#10b981', 18, 220);
+      } else if (slot === 1) {
+        // STASIS
+        if (stasisTimer > 0 || stasisCd > 0) return;
+        stasisTimer = STASIS_DURATION;
+        window.soundEngine.stasis();
+        spawnParticles(px, py, '#f59e0b', 22, 240);
+      } else if (slot === 2) {
+        // SWAP CUBE
+        if (!swapCube) {
+          swapCube = {
+            x: player.x + player.facing * 18,
+            y: player.y - 4,
+            w: 28,
+            h: 28,
+            vx: player.facing * 320,
+            vy: -560,
+            state: 'world'
+          };
+          window.soundEngine.swap();
+          spawnParticles(px, py, '#2dd4bf', 14, 160);
+        } else if (swapCube.state === 'world') {
+          const oldPx = player.x;
+          const oldPy = player.y;
+          player.x = swapCube.x;
+          player.y = Math.max(34, swapCube.y - 6);
+          player.vx = 0;
+          player.vy = 0;
+          swapCube.x = oldPx;
+          swapCube.y = oldPy;
+          swapCube.vx = 0;
+          swapCube.vy = 0;
+          swapCube.state = 'swapped';
+          window.soundEngine.swap();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#2dd4bf', 20, 220);
+          spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 150);
+        } else {
+          // Recall cube back to ready
+          spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 140);
+          swapCube = null;
+          window.soundEngine.anchorDrop();
+        }
+      }
+    } else if (level.location === 3) {
+      if (slot === 0) {
+        // AERO-STEP
+        if (aeroPlats.length >= AERO_MAX) aeroPlats.shift();
+        const plat = {
+          x: player.x + player.w / 2 - 48,
+          y: player.y + player.h,
+          w: 96,
+          h: 16,
+          timer: AERO_DURATION
+        };
+        aeroPlats.push(plat);
+        if (player.vy >= 0) {
+          player.vy = 0;
+          player.onGround = true;
+          player.coyote = COYOTE_TIME;
+        }
+        window.soundEngine.aero();
+        spawnParticles(plat.x + 48, plat.y + 8, '#38bdf8', 14, 150);
+      } else if (slot === 1) {
+        // MAGNETIC GRAPPLE HOOK
+        if (hookState) {
+          hookState = null;
+          return;
+        }
+        const gp = findNearestGrapple();
+        if (gp) {
+          hookState = { tx: gp.x, ty: gp.y };
+          window.soundEngine.hook();
+          spawnParticles(gp.x, gp.y, '#fbbf24', 14, 160);
+        }
+      } else if (slot === 2) {
+        // PRISM SHIELD
+        if (shieldTimer > 0 || shieldCd > 0) return;
+        shieldTimer = SHIELD_DURATION;
+        window.soundEngine.shield();
+        spawnParticles(px, py, '#fb7185', 20, 200);
+      }
+    }
+    updateHUD();
+  }
+
+  function killPlayer() {
+    if (player.dead) return;
+    player.dead = true;
+    player.deathTimer = 0.45;
+    hookState = null;
+    screenShake = 0.22;
+    window.soundEngine.death();
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ef4444', 26, 260);
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function isPlatformSolid(p) {
+    if (p.type === 'solid') return true;
+    if (p.type === 'fragile') return !brokenWalls.has(p);
+    if (level.location === 1) return p.type === phase;
+    return true;
+  }
+
+  function getActiveSolids(includeFragile = true) {
+    const list = [];
+    for (const p of level.platforms) {
+      if (!includeFragile && p.type === 'fragile') continue;
+      if (isPlatformSolid(p)) list.push(p);
+    }
+    for (const m of movingPlats) {
+      if (isPlatformSolid(m)) list.push(m);
+    }
+    for (const g of level.gates || []) {
+      if (!openGates.has(g.id) && !latchedGates.has(g.id)) list.push(g);
+    }
+    for (const ap of aeroPlats) {
+      list.push(ap);
+    }
+    return list;
+  }
+
+  function isLaserActive(l) {
+    if (l.phase === 'all') return true;
+    if (l.phase === 'pulse') {
+      const period = l.period || 2.0;
+      const duty = l.duty || 0.6;
+      return (pulseClock % period) < period * duty;
+    }
+    return l.phase === phase;
+  }
+
+  function updateSwapCube(dt, solids) {
+    if (!swapCube) return;
+    swapCube.vy = Math.min(MAX_FALL, swapCube.vy + GRAVITY * dt);
+    swapCube.x += swapCube.vx * dt;
+    for (const s of solids) {
+      if (rectsOverlap(swapCube, s)) {
+        if (swapCube.vx > 0) swapCube.x = s.x - swapCube.w;
+        else if (swapCube.vx < 0) swapCube.x = s.x + s.w;
+        swapCube.vx = 0;
+      }
+    }
+    swapCube.y += swapCube.vy * dt;
+    for (const s of solids) {
+      if (rectsOverlap(swapCube, s)) {
+        if (swapCube.vy > 0) {
+          swapCube.y = s.y - swapCube.h;
+          swapCube.vy = 0;
+          swapCube.vx *= 0.6;
+          if (Math.abs(swapCube.vx) < 12) swapCube.vx = 0;
+        } else if (swapCube.vy < 0) {
+          swapCube.y = s.y + s.h;
+          swapCube.vy = 0;
+        }
+      }
+    }
+    // Check cube hazards/bounds -> recall cleanly
+    if (swapCube.y > level.height + 40) {
+      swapCube = null;
+      return;
+    }
+    for (const h of level.hazards) {
+      if (rectsOverlap(swapCube, h)) {
+        spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 12, 130);
+        swapCube = null;
+        return;
+      }
+    }
+  }
+
+  function update(dt) {
+    if (gameState !== 'playing' || !level) return;
+
+    totalRunTime += dt;
+    levelTime += dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+
+    // Cooldowns & timers
+    if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
+    if (stasisTimer > 0) {
+      stasisTimer = Math.max(0, stasisTimer - dt);
+      if (stasisTimer === 0) stasisCd = STASIS_COOLDOWN;
+    } else if (stasisCd > 0) {
+      stasisCd = Math.max(0, stasisCd - dt);
+    }
+
+    if (shieldTimer > 0) {
+      shieldTimer = Math.max(0, shieldTimer - dt);
+      if (shieldTimer === 0) shieldCd = SHIELD_COOLDOWN;
+    } else if (shieldCd > 0) {
+      shieldCd = Math.max(0, shieldCd - dt);
+    }
+
+    if (stasisTimer <= 0) {
+      pulseClock += dt;
+    }
+
+    // Update Aero Platforms
+    for (let i = aeroPlats.length - 1; i >= 0; i--) {
+      aeroPlats[i].timer -= dt;
+      if (aeroPlats[i].timer <= 0) aeroPlats.splice(i, 1);
+    }
+
+    // Update particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    // Update moving platforms (frozen during Stasis!)
+    if (stasisTimer <= 0) {
+      for (const m of movingPlats) {
+        const prevX = m.x;
+        const prevY = m.y;
+        const dist = Math.hypot(m.dx, m.dy) || 1;
+        m.t += (m.speed / dist) * dt;
+        const wave = (1 - Math.cos(m.t * Math.PI)) * 0.5;
+        m.x = m.startX + m.dx * wave;
+        m.y = m.startY + m.dy * wave;
+        m.vx = (m.x - prevX) / Math.max(dt, 0.0001);
+        m.vy = (m.y - prevY) / Math.max(dt, 0.0001);
+      }
+    } else {
+      for (const m of movingPlats) { m.vx = 0; m.vy = 0; }
+    }
+
+    if (player.dead) {
+      player.deathTimer -= dt;
+      if (player.deathTimer <= 0) loadLevel(currentLevelIdx, false);
+      return;
+    }
+
+    if (anchor) {
+      anchor.timer -= dt;
+      if (anchor.timer <= 0) {
+        spawnParticles(anchor.x + anchor.w / 2, anchor.y + anchor.h / 2, '#fbbf24', 10, 120);
+        anchor = null;
+      }
+    }
+
+    // Movement / Dash / Grapple
+    const moveLeft = keys.left || touchState.left;
+    const moveRight = keys.right || touchState.right;
+    let dir = 0;
+    if (moveLeft) dir -= 1;
+    if (moveRight) dir += 1;
+    if (dir !== 0 && dashTimer <= 0) player.facing = dir;
+
+    if (hookState) {
+      const px = player.x + player.w / 2;
+      const py = player.y + player.h / 2;
+      const dx = hookState.tx - px;
+      const dy = hookState.ty - py;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 28) {
+        hookState = null;
+        player.vx = 0;
+        player.vy = -180;
+      } else {
+        player.vx = (dx / dist) * HOOK_SPEED;
+        player.vy = (dy / dist) * HOOK_SPEED;
+      }
+    } else if (dashTimer > 0) {
+      dashTimer = Math.max(0, dashTimer - dt);
+      player.vx = player.facing * DASH_SPEED;
+      player.vy = 0;
+    } else {
+      player.vx = dir * MOVE_SPEED;
+      player.vy += GRAVITY * gravDir * dt;
+      if (gravDir === 1 && player.vy > MAX_FALL) player.vy = MAX_FALL;
+      if (gravDir === -1 && player.vy < -MAX_FALL) player.vy = -MAX_FALL;
+    }
+
+    if (player.onGround) {
+      player.coyote = COYOTE_TIME;
+      gravReady = true;
+    } else {
+      player.coyote = Math.max(0, player.coyote - dt);
+    }
+
+    if (jumpBufferTimer > 0) {
+      jumpBufferTimer = Math.max(0, jumpBufferTimer - dt);
+      if (player.coyote > 0) {
+        player.vy = -JUMP_VEL * gravDir;
+        player.onGround = false;
+        player.coyote = 0;
+        jumpBufferTimer = 0;
+        window.soundEngine.jump();
+        spawnParticles(player.x + player.w / 2, gravDir === 1 ? player.y + player.h : player.y, '#94a3b8', 6, 90);
+      }
+    }
+
+    const solids = getActiveSolids(true);
+
+    // Move X & break fragile walls if dashing!
+    player.x += player.vx * dt;
+    for (const s of solids) {
+      if (rectsOverlap(player, s)) {
+        if (s.type === 'fragile' && dashTimer > 0) {
+          brokenWalls.add(s);
+          screenShake = 0.14;
+          window.soundEngine.breakWall();
+          spawnParticles(s.x + s.w / 2, player.y + player.h / 2, '#10b981', 20, 220);
+          continue;
+        }
+        if (player.vx > 0) player.x = s.x - player.w;
+        else if (player.vx < 0) player.x = s.x + s.w;
+        if (hookState) hookState = null;
+      }
+    }
+
+    // Move Y
+    player.y += player.vy * dt;
+    player.onGround = false;
+    let standingPlatform = null;
+
+    for (const s of solids) {
+      if (s.type === 'fragile' && brokenWalls.has(s)) continue;
+      if (rectsOverlap(player, s)) {
+        if (player.vy * gravDir > 0) {
+          if (gravDir === 1) player.y = s.y - player.h;
+          else player.y = s.y + s.h;
+          player.vy = 0;
+          player.onGround = true;
+          standingPlatform = s;
+        } else if (player.vy * gravDir < 0) {
+          if (gravDir === 1) player.y = s.y + s.h;
+          else player.y = s.y - player.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    if (standingPlatform && standingPlatform.vx !== undefined) {
+      player.x += standingPlatform.vx * dt;
+    }
+
+    // Update Swap Cube
+    updateSwapCube(dt, getActiveSolids(true));
+
+    // Cube Reset Fields (prevent softlocks after gates)
+    if (swapCube && level.cubeResets) {
+      for (const cr of level.cubeResets) {
+        if (rectsOverlap(player, cr)) {
+          spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 12, 140);
+          swapCube = null;
+          break;
+        }
+      }
+    }
+
+    if (player.y > level.height + 60 || player.y < -80) {
+      killPlayer();
+      return;
+    }
+
+    // Pressure Plates (Player OR Anchor OR Swap Cube)
+    const prevGates = openGates.size;
+    openGates.clear();
+    for (const pl of level.plates || []) {
+      const held = rectsOverlap(player, pl)
+        || (anchor && rectsOverlap(anchor, pl))
+        || (swapCube && rectsOverlap(swapCube, pl));
+      if (held) openGates.add(pl.gateId);
+    }
+    if (openGates.size > prevGates) window.soundEngine.plate();
+
+    // Hazards
+    for (const h of level.hazards || []) {
+      const hb = { x: h.x + 4, y: h.y + 4, w: h.w - 8, h: h.h - 8 };
+      if (rectsOverlap(player, hb)) {
+        killPlayer();
+        return;
+      }
+    }
+
+    // Lasers & Prism Shield Reflection
+    reflectedRays = [];
+    for (const l of level.lasers || []) {
+      if (isLaserActive(l) && rectsOverlap(player, l)) {
+        if (dashTimer > 0 || shieldTimer > 0) {
+          // Shield reflects beam to nearby receptors!
+          if (shieldTimer > 0 && level.receptors) {
+            const px = player.x + player.w / 2;
+            const py = player.y + player.h / 2;
+            for (const rec of level.receptors) {
+              const rx = rec.x + rec.w / 2;
+              const ry = rec.y + rec.h / 2;
+              if (Math.hypot(rx - px, ry - py) <= 170) {
+                reflectedRays.push({ x1: px, y1: py, x2: rx, y2: ry });
+                if (!latchedGates.has(rec.gateId)) {
+                  latchedGates.add(rec.gateId);
+                  window.soundEngine.receptor();
+                  spawnParticles(rx, ry, '#fbbf24', 22, 200);
+                }
+              }
+            }
+          }
+        } else {
+          killPlayer();
+          return;
+        }
+      }
+    }
+
+    // Shards
+    for (const sh of shards) {
+      if (sh.collected) continue;
+      sh.bob += dt * 4;
+      if (rectsOverlap(player, { x: sh.x - 12, y: sh.y - 12, w: 24, h: 24 })) {
+        sh.collected = true;
+        window.soundEngine.shard();
+        spawnParticles(sh.x, sh.y, '#fbbf24', 18, 200);
+      }
+    }
+
+    // Portal
+    const allCollected = shards.every((s) => s.collected);
+    const portalBox = { x: level.portal.x - 22, y: level.portal.y - 32, w: 44, h: 64 };
+    if (allCollected && rectsOverlap(player, portalBox)) {
+      window.soundEngine.win();
+      const prevBest = bestTimes[level.id];
+      if (!prevBest || levelTime < prevBest) bestTimes[level.id] = Math.round(levelTime);
+
+      if (currentLevelIdx + 1 < window.GAME_LEVELS.length) {
+        unlockedLevel = Math.max(unlockedLevel, currentLevelIdx + 2);
+        saveProgress();
+        loadLevel(currentLevelIdx + 1, false);
+      } else {
+        unlockedLevel = window.GAME_LEVELS.length;
+        saveProgress();
+        gameState = 'victory';
+        applyTouchSettings();
+        finalTimeEl.textContent = formatTime(totalRunTime);
+        victoryOverlay.classList.remove('hidden');
+      }
+    }
+
+    // Smooth camera
+    const targetCamX = Math.max(0, Math.min(level.width - LOGICAL_W, player.x + player.w / 2 - LOGICAL_W * 0.45));
+    const targetCamY = Math.max(0, Math.min(level.height - LOGICAL_H, player.y + player.h / 2 - LOGICAL_H * 0.5));
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 8);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 8);
+
+    updateHUD();
+  }
+
+  function render() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#070913';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.scale(dpr * viewScale, dpr * viewScale);
+    ctx.translate(viewOffsetX / viewScale, viewOffsetY / viewScale);
+
+    ctx.beginPath();
+    ctx.rect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.clip();
+
+    const pal = locMeta ? locMeta.palette : { bgTop: '#091128', bgAlt: '#160b24', accent: '#22d3ee', solidFill: '#182342', solidStroke: '#3b5284' };
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    bgGrad.addColorStop(0, (level && level.location === 1 && phase === 'magenta') ? pal.bgAlt : pal.bgTop);
+    bgGrad.addColorStop(1, '#060812');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    for (const st of stars) {
+      const sx = ((st.x - camera.x * 0.25) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+      const sy = ((st.y - camera.y * 0.25) % LOGICAL_H + LOGICAL_H) % LOGICAL_H;
+      ctx.fillStyle = `rgba(180, 210, 255, ${st.a})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (!level) {
+      ctx.restore();
+      return;
+    }
+
+    const shakeX = screenShake > 0 ? (Math.random() - 0.5) * 10 : 0;
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * 10 : 0;
+    ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+
+    // World grid
+    ctx.strokeStyle = 'rgba(100, 150, 255, 0.045)';
+    ctx.lineWidth = 1;
+    const gx0 = Math.floor(camera.x / 60) * 60;
+    const gy0 = Math.floor(camera.y / 60) * 60;
+    for (let x = gx0; x < camera.x + LOGICAL_W + 60; x += 60) {
+      ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + LOGICAL_H); ctx.stroke();
+    }
+    for (let y = gy0; y < camera.y + LOGICAL_H + 60; y += 60) {
+      ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + LOGICAL_W, y); ctx.stroke();
+    }
+
+    // Hints
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'center';
+    for (const h of level.hints || []) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+      ctx.fillText(h.text, h.x, h.y);
+    }
+
+    // Cube Reset Fields
+    for (const cr of level.cubeResets || []) {
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.12)';
+      ctx.fillRect(cr.x, cr.y, cr.w, cr.h);
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(cr.x, cr.y, cr.w, cr.h);
+      ctx.setLineDash([]);
+    }
+
+    // Platforms
+    const drawPlatform = (p) => {
+      if (p.type === 'fragile' && brokenWalls.has(p)) return;
+      const solid = isPlatformSolid(p);
+      if (p.type === 'solid') {
+        ctx.fillStyle = pal.solidFill;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = stasisTimer > 0 && p.dx !== undefined ? '#f59e0b' : pal.solidStroke;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+      } else if (p.type === 'fragile') {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.25)';
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        ctx.beginPath();
+        ctx.moveTo(p.x + 4, p.y + 10);
+        ctx.lineTo(p.x + p.w - 4, p.y + p.h * 0.4);
+        ctx.lineTo(p.x + 6, p.y + p.h * 0.75);
+        ctx.stroke();
+      } else {
+        const col = p.type === 'cyan' ? '#22d3ee' : '#f472b6';
+        if (solid) {
+          ctx.fillStyle = p.type === 'cyan' ? 'rgba(34, 211, 238, 0.28)' : 'rgba(244, 114, 182, 0.28)';
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        } else {
+          ctx.save();
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = p.type === 'cyan' ? 'rgba(34, 211, 238, 0.35)' : 'rgba(244, 114, 182, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+          ctx.restore();
+        }
+      }
+    };
+
+    level.platforms.forEach(drawPlatform);
+    movingPlats.forEach(drawPlatform);
+
+    // Aero Platforms (Loc 3)
+    for (const ap of aeroPlats) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+      ctx.fillRect(ap.x, ap.y, ap.w, ap.h);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ap.x, ap.y, ap.w, ap.h);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(ap.x, ap.y - 4, ap.w * (ap.timer / AERO_DURATION), 2.5);
+    }
+
+    // Gates
+    for (const g of level.gates || []) {
+      const open = openGates.has(g.id) || latchedGates.has(g.id);
+      if (!open) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(g.x, g.y, g.w, g.h);
+      } else {
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.28)';
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(g.x, g.y, g.w, g.h);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Plates & Receptors
+    for (const pl of level.plates || []) {
+      const active = openGates.has(pl.gateId);
+      ctx.fillStyle = active ? '#4ade80' : '#fbbf24';
+      ctx.fillRect(pl.x, pl.y + (active ? 4 : 0), pl.w, pl.h - (active ? 4 : 0));
+    }
+    for (const rec of level.receptors || []) {
+      const active = latchedGates.has(rec.gateId);
+      ctx.fillStyle = active ? '#4ade80' : '#fb7185';
+      ctx.fillRect(rec.x, rec.y, rec.w, rec.h);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rec.x, rec.y, rec.w, rec.h);
+    }
+
+    // Grapple Points (Loc 3)
+    const nearestGp = findNearestGrapple();
+    for (const gp of level.grapplePoints || []) {
+      const isTarget = nearestGp === gp;
+      ctx.save();
+      ctx.strokeStyle = isTarget ? '#fbbf24' : '#64748b';
+      ctx.fillStyle = isTarget ? 'rgba(251, 191, 36, 0.35)' : 'rgba(100, 116, 139, 0.2)';
+      ctx.lineWidth = isTarget ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, isTarget ? 14 : 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hazards (Spikes)
+    ctx.fillStyle = '#ef4444';
+    for (const h of level.hazards || []) {
+      const count = Math.max(1, Math.floor(h.w / 14));
+      const sw = h.w / count;
+      for (let i = 0; i < count; i++) {
+        ctx.beginPath();
+        if (h.dir === 'up') {
+          ctx.moveTo(h.x + i * sw, h.y + h.h);
+          ctx.lineTo(h.x + i * sw + sw * 0.5, h.y);
+          ctx.lineTo(h.x + (i + 1) * sw, h.y + h.h);
+        } else {
+          ctx.moveTo(h.x + i * sw, h.y);
+          ctx.lineTo(h.x + i * sw + sw * 0.5, h.y + h.h);
+          ctx.lineTo(h.x + (i + 1) * sw, h.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Lasers
+    for (const l of level.lasers || []) {
+      const active = isLaserActive(l);
+      const col = l.phase === 'cyan' ? '#22d3ee'
+        : l.phase === 'magenta' ? '#f472b6'
+        : l.phase === 'pulse' ? '#f59e0b'
+        : '#ef4444';
+      if (active) {
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 14;
+        ctx.fillRect(l.x + 4, l.y, l.w - 8, l.h);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(l.x + 6, l.y, Math.max(2, l.w - 12), l.h);
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.strokeStyle = stasisTimer > 0 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(255,255,255,0.18)';
+        ctx.setLineDash([4, 6]);
+        ctx.strokeRect(l.x + 6, l.y, 4, l.h);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Reflected Rays (Shield -> Receptor)
+    for (const r of reflectedRays) {
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(r.x1, r.y1);
+      ctx.lineTo(r.x2, r.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Shards
+    for (const sh of shards) {
+      if (sh.collected) continue;
+      const y = sh.y + Math.sin(sh.bob) * 4;
+      ctx.save();
+      ctx.translate(sh.x, y);
+      ctx.rotate(Math.sin(sh.bob * 0.5) * 0.2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -12); ctx.lineTo(10, 0); ctx.lineTo(0, 12); ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Portal
+    const allCollected = shards.every((s) => s.collected);
+    ctx.save();
+    ctx.translate(level.portal.x, level.portal.y);
+    ctx.strokeStyle = allCollected ? '#4ade80' : '#475569';
+    ctx.lineWidth = 3;
+    if (allCollected) { ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 20; }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 22, 34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = allCollected ? 'rgba(74, 222, 128, 0.25)' : 'rgba(71, 85, 105, 0.15)';
+    ctx.fill();
+    ctx.restore();
+
+    // Chrono Anchor (Loc 1)
+    if (anchor) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.32)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.fillRect(anchor.x, anchor.y, anchor.w, anchor.h);
+      ctx.strokeRect(anchor.x, anchor.y, anchor.w, anchor.h);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(anchor.x, anchor.y - 8, anchor.w * (anchor.timer / ANCHOR_MAX_TIME), 3);
+      ctx.restore();
+    }
+
+    // Swap Cube (Loc 2)
+    if (swapCube) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.35)';
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#2dd4bf';
+      ctx.shadowBlur = 12;
+      ctx.fillRect(swapCube.x, swapCube.y, swapCube.w, swapCube.h);
+      ctx.strokeRect(swapCube.x, swapCube.y, swapCube.w, swapCube.h);
+      ctx.restore();
+    }
+
+    // Grapple Beam (Loc 3)
+    if (hookState && !player.dead) {
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.w / 2, player.y + player.h / 2);
+      ctx.lineTo(hookState.tx, hookState.ty);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Player
+    if (!player.dead) {
+      ctx.save();
+      const pCol = level.location === 1 ? (phase === 'cyan' ? '#22d3ee' : '#f472b6') : pal.accent;
+      ctx.fillStyle = dashTimer > 0 ? '#10b981' : '#0f172a';
+      ctx.strokeStyle = pCol;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = pCol;
+      ctx.shadowBlur = 12;
+      ctx.fillRect(player.x, player.y, player.w, player.h);
+      ctx.strokeRect(player.x, player.y, player.w, player.h);
+
+      const eyeY = gravDir === 1 ? player.y + 9 : player.y + player.h - 15;
+      const eyeX = player.facing === 1 ? player.x + 12 : player.x + 4;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(eyeX, eyeY, 10, 6);
+
+      // Prism Shield aura
+      if (shieldTimer > 0) {
+        ctx.strokeStyle = '#fb7185';
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.18)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // Main Loop
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.035, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Keyboard Handling (with custom bindings & listening mode)
+  window.addEventListener('keydown', (e) => {
+    window.soundEngine.unlock();
+    const code = e.code;
+
+    if (listeningAction) {
+      e.preventDefault();
+      if (code !== 'Escape') {
+        bindings[listeningAction] = [code];
+        saveBindings();
+      }
+      listeningAction = null;
+      renderSettingsUI();
+      updateHUD();
+      return;
+    }
+
+    if (matchesAction(code, 'pause') && !e.repeat) {
+      if (gameState === 'playing') pauseGame();
+      else if (gameState === 'paused' && settingsOverlay.classList.contains('hidden') && levelsOverlay.classList.contains('hidden')) {
+        resumeGame();
+      }
+      e.preventDefault();
+      return;
+    }
+
+    if (matchesAction(code, 'left')) keys.left = true;
+    if (matchesAction(code, 'right')) keys.right = true;
+    if (matchesAction(code, 'jump')) {
+      if (!e.repeat) triggerJump();
+      e.preventDefault();
+    }
+    if (matchesAction(code, 'ability1') && !e.repeat) triggerAbility(0);
+    if (matchesAction(code, 'ability2') && !e.repeat) triggerAbility(1);
+    if (matchesAction(code, 'ability3') && !e.repeat) triggerAbility(2);
+    if (matchesAction(code, 'restart') && !e.repeat && gameState === 'playing') {
+      loadLevel(currentLevelIdx, false);
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (matchesAction(code, 'left')) keys.left = false;
+    if (matchesAction(code, 'right')) keys.right = false;
+  });
+
+  // Multi-touch Controls
+  const activeTouches = new Map();
+
+  function setTouchAction(action, pressed) {
+    if (action === 'left') touchState.left = pressed;
+    else if (action === 'right') touchState.right = pressed;
+    else if (pressed) {
+      if (action === 'jump') triggerJump();
+      else if (action === 'ability1') triggerAbility(0);
+      else if (action === 'ability2') triggerAbility(1);
+      else if (action === 'ability3') triggerAbility(2);
+    }
+    const btn = touchControls.querySelector(`[data-action="${action}"]`);
+    if (btn) btn.classList.toggle('pressed', pressed);
+  }
+
+  touchControls.addEventListener('touchstart', (e) => {
+    window.soundEngine.unlock();
+    for (const t of e.changedTouches) {
+      const btn = t.target.closest('[data-action]');
+      if (btn) {
+        e.preventDefault();
+        const action = btn.dataset.action;
+        activeTouches.set(t.identifier, action);
+        setTouchAction(action, true);
+      }
+    }
+  }, { passive: false });
+
+  function endTouches(e) {
+    for (const t of e.changedTouches) {
+      const action = activeTouches.get(t.identifier);
+      if (action) {
+        activeTouches.delete(t.identifier);
+        let held = false;
+        for (const v of activeTouches.values()) if (v === action) held = true;
+        if (!held) setTouchAction(action, false);
+      }
+    }
+  }
+  touchControls.addEventListener('touchend', endTouches);
+  touchControls.addEventListener('touchcancel', endTouches);
+
+  touchControls.addEventListener('mousedown', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) setTouchAction(btn.dataset.action, true);
+  });
+  window.addEventListener('mouseup', () => {
+    setTouchAction('left', false);
+    setTouchAction('right', false);
+    ['jump', 'ability1', 'ability2', 'ability3'].forEach((a) => {
+      const b = touchControls.querySelector(`[data-action="${a}"]`);
+      if (b) b.classList.remove('pressed');
+    });
+  });
+
+  // Navigation & Menus
+  function startGame(idx = 0) {
+    window.soundEngine.unlock();
+    startOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    levelsOverlay.classList.add('hidden');
+    settingsOverlay.classList.add('hidden');
+    victoryOverlay.classList.add('hidden');
+    hud.classList.remove('hidden');
+    abilityBar.classList.remove('hidden');
+    gameState = 'playing';
+    loadLevel(idx, idx === 0);
+  }
+
+  function pauseGame() {
+    if (gameState !== 'playing') return;
+    gameState = 'paused';
+    keys.left = false;
+    keys.right = false;
+    applyTouchSettings();
+    pauseLevelInfo.textContent = `Локация ${locMeta.id}: ${locMeta.name} · Уровень ${level.id}`;
+    pauseOverlay.classList.remove('hidden');
+  }
+
+  function resumeGame() {
+    if (gameState !== 'paused') return;
+    pauseOverlay.classList.add('hidden');
+    gameState = 'playing';
+    applyTouchSettings();
+  }
+
+  function returnToMainMenu() {
+    gameState = 'menu';
+    pauseOverlay.classList.add('hidden');
+    hud.classList.add('hidden');
+    abilityBar.classList.add('hidden');
+    applyTouchSettings();
+    refreshContinueButton();
+    startOverlay.classList.remove('hidden');
+  }
+
+  function refreshContinueButton() {
+    if (unlockedLevel > 1) {
+      btnContinue.classList.remove('hidden');
+      btnContinue.textContent = `ПРОДОЛЖИТЬ (Ур. ${unlockedLevel})`;
+    } else {
+      btnContinue.classList.add('hidden');
+    }
+  }
+
+  function openLevelsModal(returnTarget) {
+    levelsReturnTo = returnTarget;
+    if (level) selectedLocTab = level.location;
+    renderLevelsModal();
+    levelsOverlay.classList.remove('hidden');
+  }
+
+  function renderLevelsModal() {
+    locTabsEl.innerHTML = '';
+    window.LOCATIONS.forEach((loc) => {
+      const tab = document.createElement('button');
+      tab.className = `loc-tab ${selectedLocTab === loc.id ? 'active' : ''}`;
+      tab.textContent = `Лок ${loc.id}: ${loc.name}`;
+      tab.addEventListener('click', () => {
+        selectedLocTab = loc.id;
+        renderLevelsModal();
+      });
+      locTabsEl.appendChild(tab);
+    });
+
+    const curLoc = window.LOCATIONS.find((l) => l.id === selectedLocTab);
+    locAbilSummary.innerHTML = `<strong>Способности локации:</strong> ${curLoc.abilities.map((a) => `${a.icon} ${a.label}`).join(' · ')}`;
+
+    levelsGrid.innerHTML = '';
+    window.GAME_LEVELS.filter((l) => l.location === selectedLocTab).forEach((lvl) => {
+      const idx = window.GAME_LEVELS.indexOf(lvl);
+      const locked = lvl.id > unlockedLevel;
+      const btn = document.createElement('button');
+      btn.className = 'lvl-card';
+      btn.disabled = locked;
+      const best = bestTimes[lvl.id] ? `Лучшее: ${formatTime(bestTimes[lvl.id])}` : (locked ? 'Закрыто' : 'Открыт');
+      btn.innerHTML = `
+        <div class="lvl-num">УРОВЕНЬ ${lvl.id}</div>
+        <div class="lvl-name">${lvl.name}</div>
+        <div class="lvl-best">${best}</div>
+      `;
+      btn.addEventListener('click', () => startGame(idx));
+      levelsGrid.appendChild(btn);
+    });
+  }
+
+  function openSettingsModal(returnTarget) {
+    settingsReturnTo = returnTarget;
+    if (returnTarget === 'playing') {
+      gameState = 'paused';
+      applyTouchSettings();
+    }
+    renderSettingsUI();
+    settingsOverlay.classList.remove('hidden');
+  }
+
+  function renderSettingsUI() {
+    bindingsListEl.innerHTML = '';
+    Object.keys(ACTION_LABELS).forEach((action) => {
+      const row = document.createElement('div');
+      row.className = 'bind-row';
+      const label = document.createElement('span');
+      label.textContent = ACTION_LABELS[action];
+
+      const btn = document.createElement('button');
+      btn.className = `bind-btn ${listeningAction === action ? 'listening' : ''}`;
+      btn.dataset.bindAction = action;
+      btn.textContent = listeningAction === action
+        ? 'Нажмите клавишу...'
+        : bindings[action].map(formatKeyCode).join(' / ');
+      btn.addEventListener('click', () => {
+        listeningAction = action;
+        renderSettingsUI();
+      });
+
+      row.appendChild(label);
+      row.appendChild(btn);
+      bindingsListEl.appendChild(row);
+    });
+
+    selTouchMode.value = touchMode;
+    rngTouchScale.value = String(touchScale);
+    lblTouchScale.textContent = `${touchScale}%`;
+    const volPct = Math.round(window.soundEngine.volume * 100);
+    rngVolume.value = String(volPct);
+    lblVolume.textContent = `${volPct}%`;
+  }
+
+  // Event wiring
+  refreshContinueButton();
+  btnMute.textContent = window.soundEngine.muted ? '🔇' : '🔊';
+
+  btnPlay.addEventListener('click', () => startGame(0));
+  btnContinue.addEventListener('click', () => startGame(unlockedLevel - 1));
+  btnStartLevels.addEventListener('click', () => { startOverlay.classList.add('hidden'); openLevelsModal('start'); });
+  btnStartSettings.addEventListener('click', () => { startOverlay.classList.add('hidden'); openSettingsModal('start'); });
+
+  btnRestart.addEventListener('click', () => { if (gameState === 'playing') loadLevel(currentLevelIdx, false); });
+  btnPause.addEventListener('click', pauseGame);
+  btnSettingsHud.addEventListener('click', () => openSettingsModal('playing'));
+  btnMute.addEventListener('click', () => { btnMute.textContent = window.soundEngine.toggleMute() ? '🔇' : '🔊'; });
+
+  btnResume.addEventListener('click', resumeGame);
+  btnPauseRestart.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); gameState = 'playing'; loadLevel(currentLevelIdx, false); });
+  btnPauseLevels.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openLevelsModal('pause'); });
+  btnPauseSettings.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openSettingsModal('pause'); });
+  btnPauseMenu.addEventListener('click', returnToMainMenu);
+
+  btnCloseLevels.addEventListener('click', () => {
+    levelsOverlay.classList.add('hidden');
+    if (levelsReturnTo === 'start') startOverlay.classList.remove('hidden');
+    else if (levelsReturnTo === 'pause') pauseOverlay.classList.remove('hidden');
+    else if (levelsReturnTo === 'victory') victoryOverlay.classList.remove('hidden');
+  });
+
+  btnUnlockAll.addEventListener('click', () => {
+    unlockedLevel = window.GAME_LEVELS.length;
+    saveProgress();
+    refreshContinueButton();
+    renderLevelsModal();
+  });
+
+  btnResetProgress.addEventListener('click', () => {
+    unlockedLevel = 1;
+    bestTimes = {};
+    saveProgress();
+    refreshContinueButton();
+    renderLevelsModal();
+  });
+
+  selTouchMode.addEventListener('change', () => {
+    touchMode = selTouchMode.value;
+    localStorage.setItem('cp_touch_mode', touchMode);
+    applyTouchSettings();
+  });
+
+  rngTouchScale.addEventListener('input', () => {
+    touchScale = parseInt(rngTouchScale.value, 10);
+    lblTouchScale.textContent = `${touchScale}%`;
+    localStorage.setItem('cp_touch_scale', String(touchScale));
+    applyTouchSettings();
+  });
+
+  rngVolume.addEventListener('input', () => {
+    const pct = parseInt(rngVolume.value, 10);
+    lblVolume.textContent = `${pct}%`;
+    window.soundEngine.setVolume(pct / 100);
+  });
+
+  btnResetBindings.addEventListener('click', () => {
+    bindings = structuredClone(DEFAULT_BINDINGS);
+    saveBindings();
+    listeningAction = null;
+    renderSettingsUI();
+    updateHUD();
+  });
+
+  btnCloseSettings.addEventListener('click', () => {
+    listeningAction = null;
+    settingsOverlay.classList.add('hidden');
+    if (settingsReturnTo === 'start') startOverlay.classList.remove('hidden');
+    else if (settingsReturnTo === 'pause') pauseOverlay.classList.remove('hidden');
+    else {
+      gameState = 'playing';
+      applyTouchSettings();
+    }
+    updateHUD();
+  });
+
+  btnPlayAgain.addEventListener('click', () => startGame(0));
+  btnVictoryLevels.addEventListener('click', () => { victoryOverlay.classList.add('hidden'); openLevelsModal('victory'); });
+})();

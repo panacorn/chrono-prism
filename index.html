@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070913" />
+  <title>CHRONO PRISM — 3 Локации / 9 Способностей</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <span id="locBadge" class="badge loc-badge">ЛОК 1</span>
+        <span id="levelBadge" class="badge">УР 1/18</span>
+        <span id="levelName" class="level-title">Пробуждение фаз</span>
+      </div>
+      <div class="hud-center">
+        <span id="shardCounter" class="badge shard-badge">◆ 0/3</span>
+        <span id="timerDisplay" class="badge timer-badge">00:00</span>
+      </div>
+      <div class="hud-right">
+        <button id="btnRestart" class="icon-btn" title="Рестарт уровня" aria-label="Рестарт">↻</button>
+        <button id="btnSettingsHud" class="icon-btn" title="Настройки управления" aria-label="Настройки">⚙</button>
+        <button id="btnPause" class="icon-btn" title="Меню паузы (Esc)" aria-label="Пауза">☰</button>
+        <button id="btnMute" class="icon-btn" title="Звук" aria-label="Звук">🔊</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Ability Status Bar -->
+    <div id="abilityBar" class="ability-bar hidden">
+      <div id="indAbil1" class="ability-pill">
+        <span class="key-cap" id="keyCap1">E</span>
+        <span class="ability-label" id="abilLabel1">ФАЗА</span>
+      </div>
+      <div id="indAbil2" class="ability-pill">
+        <span class="key-cap" id="keyCap2">Q</span>
+        <span class="ability-label" id="abilLabel2">ЯКОРЬ</span>
+      </div>
+      <div id="indAbil3" class="ability-pill">
+        <span class="key-cap" id="keyCap3">G</span>
+        <span class="ability-label" id="abilLabel3">ГРАВ</span>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touchControls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button class="t-btn t-move" data-action="left" aria-label="Влево">◀</button>
+        <button class="t-btn t-move" data-action="right" aria-label="Вправо">▶</button>
+      </div>
+      <div class="touch-right">
+        <div class="touch-abilities">
+          <button id="tBtnAbil1" class="t-btn t-abil" data-action="ability1" aria-label="Способность 1">
+            <span class="t-icon" id="tIcon1">◈</span><span class="t-sub" id="tSub1">ФАЗА</span>
+          </button>
+          <button id="tBtnAbil2" class="t-btn t-abil" data-action="ability2" aria-label="Способность 2">
+            <span class="t-icon" id="tIcon2">⚓</span><span class="t-sub" id="tSub2">ЯКОРЬ</span>
+          </button>
+          <button id="tBtnAbil3" class="t-btn t-abil" data-action="ability3" aria-label="Способность 3">
+            <span class="t-icon" id="tIcon3">⇅</span><span class="t-sub" id="tSub3">ГРАВ</span>
+          </button>
+        </div>
+        <button class="t-btn t-jump" data-action="jump" aria-label="Прыжок">▲</button>
+      </div>
+    </div>
+
+    <!-- Start / Main Menu Overlay -->
+    <div id="startOverlay" class="overlay">
+      <div class="modal-card">
+        <div class="logo-glow">◆ CHRONO PRISM ◆</div>
+        <p class="subtitle">3 локации · 18 уровней · 9 уникальных способностей</p>
+        <div class="locations-preview">
+          <div class="loc-prev-card">
+            <strong class="c-cyan">Локация 1: Призматический разлом (Ур. 1–6)</strong>
+            <p>Фазовый сдвиг · Хроно-якорь · Инверсия гравитации</p>
+          </div>
+          <div class="loc-prev-card">
+            <strong class="c-emerald">Локация 2: Хроно-стазис (Ур. 7–12)</strong>
+            <p>Фазовый рывок · Стазис-импульс · Свап-куб</p>
+          </div>
+          <div class="loc-prev-card">
+            <strong class="c-gold">Локация 3: Векторная цитадель (Ур. 13–18)</strong>
+            <p>Аэро-ступень · Магнитный гарпун · Призменный щит</p>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btnPlay" class="primary-btn">НОВАЯ ИГРА</button>
+          <button id="btnContinue" class="secondary-btn hidden">ПРОДОЛЖИТЬ</button>
+          <button id="btnStartLevels" class="secondary-btn">ЛОКАЦИИ</button>
+          <button id="btnStartSettings" class="secondary-btn">НАСТРОЙКИ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Menu Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-card modal-narrow">
+        <h2>ПАУЗА</h2>
+        <p id="pauseLevelInfo" class="subtitle">Локация 1 · Уровень 1</p>
+        <div class="menu-stack">
+          <button id="btnResume" class="primary-btn">Продолжить</button>
+          <button id="btnPauseRestart" class="secondary-btn">Рестарт уровня</button>
+          <button id="btnPauseLevels" class="secondary-btn">Выбор локации и уровня</button>
+          <button id="btnPauseSettings" class="secondary-btn">Настройки управления</button>
+          <button id="btnPauseMenu" class="danger-btn">Главное меню</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Location & Level Select Overlay -->
+    <div id="levelsOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2>Локации и уровни</h2>
+        <div id="locTabs" class="loc-tabs"></div>
+        <div id="locAbilitySummary" class="loc-abil-summary"></div>
+        <div id="levelsGrid" class="levels-grid"></div>
+        <div class="btn-row">
+          <button id="btnCloseLevels" class="secondary-btn">Назад</button>
+          <button id="btnUnlockAll" class="secondary-btn">Открыть все</button>
+          <button id="btnResetProgress" class="danger-btn">Сбросить прогресс</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls & Audio Settings Overlay -->
+    <div id="settingsOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <h2>Настройки управления</h2>
+        <div id="bindingsList" class="bindings-list"></div>
+
+        <div class="settings-section">
+          <div class="setting-row">
+            <label for="selTouchMode">Сенсорные кнопки (Android)</label>
+            <select id="selTouchMode" class="select-input">
+              <option value="auto">Авто (по устройству)</option>
+              <option value="on">Всегда включены</option>
+              <option value="off">Выключены</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="rngTouchScale">Масштаб touch-кнопок: <span id="lblTouchScale">100%</span></label>
+            <input id="rngTouchScale" type="range" min="80" max="130" step="5" value="100" />
+          </div>
+          <div class="setting-row">
+            <label for="rngVolume">Громкость звука: <span id="lblVolume">80%</span></label>
+            <input id="rngVolume" type="range" min="0" max="100" step="5" value="80" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="btnResetBindings" class="danger-btn">Сброс по умолчанию</button>
+          <button id="btnCloseSettings" class="primary-btn">Готово</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victoryOverlay" class="overlay hidden">
+      <div class="modal-card">
+        <div class="logo-glow">✦ ВСЯ ИГРА ПРОЙДЕНА! ✦</div>
+        <p class="subtitle">Все 3 локации и 18 уровней покорены! Время: <strong id="finalTime">00:00</strong></p>
+        <p class="victory-note">Ты освоил все 9 способностей Призмы, Стазиса и Цитадели!</p>
+        <div class="btn-row">
+          <button id="btnPlayAgain" class="primary-btn">Сыграть заново</button>
+          <button id="btnVictoryLevels" class="secondary-btn">Выбор уровня</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
