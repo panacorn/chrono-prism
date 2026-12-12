@@ -578,6 +578,11 @@
           timer: AERO_DURATION,
           isAero: true
         };
+        if (level.noAeroZones && level.noAeroZones.some((z) => rectsOverlap(plat, z))) {
+          aeroCharges += 1;
+          spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
+          return;
+        }
         aeroPlats.push(plat);
         if (player.vy >= 0) {
           player.vy = 0;
@@ -1164,9 +1169,10 @@
       ctx.setLineDash([6, 6]);
       ctx.strokeRect(z.x, z.y, z.w, z.h);
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(252, 165, 165, 0.65)';
+      ctx.fillStyle = 'rgba(252, 165, 165, 0.72)';
       ctx.font = '700 11px -apple-system, sans-serif';
-      ctx.fillText('✕ БЕЗ СТУПЕНЕЙ · ГАРПУН', z.x + z.w / 2, z.y + 18);
+      const labelY = Math.max(z.y + 22, Math.min(z.y + z.h - 24, camera.y + 110));
+      ctx.fillText('✕ БЕЗ СТУПЕНЕЙ', z.x + z.w / 2, labelY);
     }
 
     // Platforms
