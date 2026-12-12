@@ -83,10 +83,10 @@
   const DASH_COOLDOWN = 0.8;
   const STASIS_DURATION = 3.5;
   const STASIS_COOLDOWN = 1.0;
-  const AERO_DURATION = 3.4;
-  const AERO_MAX = 2;
-  const HOOK_RANGE = 440;
-  const HOOK_SPEED = 680;
+  const AERO_DURATION = 4.0;
+  const AERO_MAX = 3;
+  const HOOK_RANGE = 460;
+  const HOOK_SPEED = 700;
   const SHIELD_DURATION = 2.2;
   const SHIELD_COOLDOWN = 1.5;
 
@@ -208,7 +208,9 @@
   // Loc 3 state
   let aeroPlats = []; // [{ x, y, w, h, timer, isAero: true }]
   let aeroCharges = AERO_MAX;
-  let hookState = null; // { tx, ty }
+  let hookState = null; // { tx, ty, gp }
+  let lastHookGp = null;
+  let lastHookTimer = 0;
   let shieldTimer = 0;
   let shieldCd = 0;
   let reflectedRays = []; // visual beams
@@ -326,6 +328,8 @@
     aeroPlats = [];
     aeroCharges = AERO_MAX;
     hookState = null;
+    lastHookGp = null;
+    lastHookTimer = 0;
     shieldTimer = 0;
     shieldCd = 0;
     reflectedRays = [];
@@ -436,12 +440,20 @@
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
     let best = null;
-    let bestDist = HOOK_RANGE;
+    let bestScore = Infinity;
     for (const gp of level.grapplePoints) {
-      const d = Math.hypot(gp.x - px, gp.y - py);
-      if (d < bestDist && d > 24) {
-        bestDist = d;
-        best = gp;
+      if (lastHookTimer > 0 && lastHookGp === gp) continue;
+      const dx = gp.x - px;
+      const dy = gp.y - py;
+      const d = Math.hypot(dx, dy);
+      if (d < HOOK_RANGE && d > 28) {
+        // Favor grapple points in the direction the player is facing for smooth chaining!
+        const dirPenalty = (dx * player.facing < -15) ? 260 : 0;
+        const score = d + dirPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          best = gp;
+        }
       }
     }
     return best;
@@ -583,7 +595,7 @@
         }
         const gp = findNearestGrapple();
         if (gp) {
-          hookState = { tx: gp.x, ty: gp.y };
+          hookState = { tx: gp.x, ty: gp.y, gp };
           window.soundEngine.hook();
           spawnParticles(gp.x, gp.y, '#fbbf24', 14, 160);
         }
@@ -721,6 +733,11 @@
       shieldCd = Math.max(0, shieldCd - dt);
     }
 
+    if (lastHookTimer > 0) {
+      lastHookTimer = Math.max(0, lastHookTimer - dt);
+      if (lastHookTimer === 0) lastHookGp = null;
+    }
+
     if (stasisTimer <= 0) {
       pulseClock += dt;
     }
@@ -788,9 +805,13 @@
       const dy = hookState.ty - py;
       const dist = Math.hypot(dx, dy);
       if (dist < 28) {
+        lastHookGp = hookState.gp;
+        lastHookTimer = 0.75;
         hookState = null;
-        player.vx = 0;
-        player.vy = -180;
+        // Momentum release + recharge 1 Aero-Step on successful grapple!
+        player.vx = player.facing * 260;
+        player.vy = -260;
+        aeroCharges = Math.min(AERO_MAX, Math.max(aeroCharges, 2));
       } else {
         player.vx = (dx / dist) * HOOK_SPEED;
         player.vy = (dy / dist) * HOOK_SPEED;
