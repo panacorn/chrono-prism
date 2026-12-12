@@ -91,6 +91,7 @@ html, body {
 
 .loc-badge { color: var(--cyan); border-color: rgba(34, 211, 238, 0.4); }
 .shard-badge { color: var(--gold); border-color: rgba(251, 191, 36, 0.4); }
+.death-badge { color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
 .timer-badge { font-variant-numeric: tabular-nums; color: var(--cyan); }
 
 .level-title {
@@ -256,6 +257,15 @@ html, body {
 
 .modal-narrow { max-width: 380px; }
 
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
 .logo-glow {
   font-size: clamp(22px, 4vw, 30px);
   font-weight: 900;
@@ -264,7 +274,67 @@ html, body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  margin-bottom: 6px;
+}
+
+.version-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--emerald);
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.story-box {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.035);
+  border-left: 3px solid var(--cyan);
+  border-radius: 0 10px 10px 0;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.story-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 10px) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 560px;
+  width: calc(100% - 32px);
+  background: rgba(10, 15, 32, 0.88);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 14px;
+  padding: 10px 16px;
+  text-align: center;
+  z-index: 22;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  animation: bannerFade 0.35s ease;
+}
+
+.story-banner-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 2px;
+}
+
+.story-banner-text {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.4;
+}
+
+@keyframes bannerFade {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
 .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 16px; }

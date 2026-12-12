@@ -69,6 +69,7 @@ class SoundEngine {
   receptor()    { this.tone(587, 1174, 0.18, 'sine', 0.12); }
 
   shard()       { this.tone(660, 880, 0.1, 'sine', 0.12); this.tone(880, 1320, 0.16, 'sine', 0.1, 0.07); }
+  checkpoint()  { this.tone(523.25, 659.25, 0.12, 'sine', 0.12); this.tone(659.25, 1046.5, 0.18, 'triangle', 0.11, 0.08); }
   plate()       { this.tone(440, 660, 0.1, 'square', 0.06); }
   death()       { this.tone(220, 65, 0.28, 'sawtooth', 0.12); }
   win() {

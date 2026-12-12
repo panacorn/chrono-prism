@@ -17,8 +17,13 @@
   const levelBadge = document.getElementById('levelBadge');
   const levelNameEl = document.getElementById('levelName');
   const shardCounter = document.getElementById('shardCounter');
+  const deathCounter = document.getElementById('deathCounter');
   const timerDisplay = document.getElementById('timerDisplay');
   const finalTimeEl = document.getElementById('finalTime');
+  const finalDeathsEl = document.getElementById('finalDeaths');
+  const storyBanner = document.getElementById('storyBanner');
+  const storyBannerTitle = document.getElementById('storyBannerTitle');
+  const storyBannerText = document.getElementById('storyBannerText');
   const pauseLevelInfo = document.getElementById('pauseLevelInfo');
 
   const abilEls = [
@@ -162,8 +167,14 @@
   let locMeta = null;
   let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory'
   let totalRunTime = 0;
+  let totalDeaths = 0;
   let levelTime = 0;
   let pulseClock = 0;
+  let animClock = 0;
+  let storyTimer = 0;
+  let lastStoryLoc = 0;
+  let activeCheckpoint = null; // { x, y }
+  let trail = []; // [{ x, y, w, h, life, color }]
 
   const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
   const keys = { left: false, right: false };
@@ -263,17 +274,28 @@
     }
   }
 
-  function loadLevel(idx, resetTotal = false) {
+  function loadLevel(idx, resetTotal = false, keepCheckpoint = false) {
     currentLevelIdx = idx;
     level = window.GAME_LEVELS[idx];
     locMeta = window.LOCATIONS.find((l) => l.id === level.location);
-    if (resetTotal) totalRunTime = 0;
-    levelTime = 0;
-    pulseClock = 0;
+    if (resetTotal) {
+      totalRunTime = 0;
+      totalDeaths = 0;
+      lastStoryLoc = 0;
+    }
+    if (!keepCheckpoint) {
+      levelTime = 0;
+      pulseClock = 0;
+      activeCheckpoint = null;
+      brokenWalls = new Set();
+      latchedGates = new Set();
+      shards = level.shards.map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
+    }
 
+    const sp = (keepCheckpoint && activeCheckpoint) ? activeCheckpoint : level.spawn;
     player = {
-      x: level.spawn.x,
-      y: level.spawn.y,
+      x: sp.x,
+      y: sp.y,
       w: 26,
       h: 34,
       vx: 0,
@@ -283,7 +305,10 @@
       facing: 1,
       dead: false,
       deathTimer: 0,
-      standingOn: null
+      standingOn: null,
+      sx: 1,
+      sy: 1,
+      wasOnGround: false
     };
 
     // Reset all ability states cleanly
@@ -305,19 +330,28 @@
     shieldCd = 0;
     reflectedRays = [];
 
-    brokenWalls = new Set();
     openGates = new Set();
-    latchedGates = new Set();
     particles = [];
+    trail = [];
     jumpBufferTimer = 0;
 
-    shards = level.shards.map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
     movingPlats = (level.movingPlatforms || []).map((m) => ({
       ...m, startX: m.x, startY: m.y, t: 0, vx: 0, vy: 0, moveX: 0, moveY: 0
     }));
 
     camera.x = Math.max(0, Math.min(level.width - LOGICAL_W, player.x - LOGICAL_W * 0.4));
     camera.y = Math.max(0, Math.min(level.height - LOGICAL_H, player.y - LOGICAL_H * 0.5));
+
+    // Show Story Chapter Banner once per location entry
+    if (!keepCheckpoint && lastStoryLoc !== level.location && locMeta) {
+      lastStoryLoc = level.location;
+      storyBannerTitle.textContent = `СЕКТОР ${locMeta.id} · ${locMeta.name}`;
+      storyBannerText.textContent = locMeta.story || locMeta.subtitle;
+      storyBanner.style.borderColor = locMeta.palette.accent;
+      storyBannerTitle.style.color = locMeta.palette.accent;
+      storyBanner.classList.remove('hidden');
+      storyTimer = 5.5;
+    }
 
     applyTouchSettings();
     updateHUD();
@@ -331,6 +365,7 @@
     levelNameEl.textContent = level.name;
     const got = shards.filter((s) => s.collected).length;
     shardCounter.textContent = `◆ ${got}/${shards.length}`;
+    if (deathCounter) deathCounter.textContent = `✕ ${totalDeaths}`;
     timerDisplay.textContent = formatTime(totalRunTime);
 
     const keyActions = ['ability1', 'ability2', 'ability3'];
@@ -567,6 +602,7 @@
     if (player.dead) return;
     player.dead = true;
     player.deathTimer = 0.45;
+    totalDeaths += 1;
     hookState = null;
     screenShake = 0.22;
     window.soundEngine.death();
@@ -656,7 +692,18 @@
 
     totalRunTime += dt;
     levelTime += dt;
+    animClock += dt;
+    if (storyTimer > 0) {
+      storyTimer = Math.max(0, storyTimer - dt);
+      if (storyTimer === 0) storyBanner.classList.add('hidden');
+    }
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+
+    // Update motion trail
+    for (let i = trail.length - 1; i >= 0; i--) {
+      trail[i].life -= dt;
+      if (trail[i].life <= 0) trail.splice(i, 1);
+    }
 
     // Cooldowns & timers
     if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
@@ -714,7 +761,7 @@
 
     if (player.dead) {
       player.deathTimer -= dt;
-      if (player.deathTimer <= 0) loadLevel(currentLevelIdx, false);
+      if (player.deathTimer <= 0) loadLevel(currentLevelIdx, false, Boolean(activeCheckpoint));
       return;
     }
 
@@ -772,10 +819,21 @@
         player.vy = -JUMP_VEL * gravDir;
         player.onGround = false;
         player.coyote = 0;
+        player.sx = 0.78;
+        player.sy = 1.24;
         jumpBufferTimer = 0;
         window.soundEngine.jump();
         spawnParticles(player.x + player.w / 2, gravDir === 1 ? player.y + player.h : player.y, '#94a3b8', 6, 90);
       }
+    }
+
+    // Motion trail during high-speed abilities
+    if (dashTimer > 0 || hookState || Math.abs(player.vy) > 520) {
+      trail.push({
+        x: player.x, y: player.y, w: player.w, h: player.h,
+        life: 0.22,
+        color: dashTimer > 0 ? '#10b981' : hookState ? '#fbbf24' : (locMeta ? locMeta.palette.accent : '#22d3ee')
+      });
     }
 
     const solids = getActiveSolids(true);
@@ -945,6 +1003,26 @@
       }
     }
 
+    // Squash & stretch recovery + landing pop
+    if (player.onGround && !player.wasOnGround) {
+      player.sx = 1.24;
+      player.sy = 0.78;
+    }
+    player.wasOnGround = player.onGround;
+    player.sx += (1 - player.sx) * Math.min(1, dt * 14);
+    player.sy += (1 - player.sy) * Math.min(1, dt * 14);
+
+    // Checkpoints activation
+    for (const cp of level.checkpoints || []) {
+      const cpBox = { x: cp.x - 16, y: cp.y - 16, w: 58, h: 66 };
+      const isSame = activeCheckpoint && activeCheckpoint.x === cp.x && activeCheckpoint.y === cp.y;
+      if (!isSame && rectsOverlap(player, cpBox)) {
+        activeCheckpoint = { x: cp.x, y: cp.y };
+        window.soundEngine.checkpoint();
+        spawnParticles(cp.x + 13, cp.y + 10, '#4ade80', 22, 190);
+      }
+    }
+
     // Shards
     for (const sh of shards) {
       if (sh.collected) continue;
@@ -974,6 +1052,7 @@
         gameState = 'victory';
         applyTouchSettings();
         finalTimeEl.textContent = formatTime(totalRunTime);
+        if (finalDeathsEl) finalDeathsEl.textContent = String(totalDeaths);
         victoryOverlay.classList.remove('hidden');
       }
     }
@@ -1076,6 +1155,9 @@
       if (p.type === 'solid') {
         ctx.fillStyle = pal.solidFill;
         ctx.fillRect(p.x, p.y, p.w, p.h);
+        // Subtle top bevel highlight for crisp depth
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillRect(p.x + 2, p.y + 2, Math.max(0, p.w - 4), Math.min(4, p.h - 2));
         ctx.strokeStyle = stasisTimer > 0 && p.dx !== undefined ? '#f59e0b' : pal.solidStroke;
         ctx.lineWidth = 2;
         ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
@@ -1239,6 +1321,26 @@
       ctx.restore();
     }
 
+    // Squash & stretch recovery + landing pop
+    if (player.onGround && !player.wasOnGround) {
+      player.sx = 1.24;
+      player.sy = 0.78;
+    }
+    player.wasOnGround = player.onGround;
+    player.sx += (1 - player.sx) * Math.min(1, dt * 14);
+    player.sy += (1 - player.sy) * Math.min(1, dt * 14);
+
+    // Checkpoints activation
+    for (const cp of level.checkpoints || []) {
+      const cpBox = { x: cp.x - 16, y: cp.y - 16, w: 58, h: 66 };
+      const isSame = activeCheckpoint && activeCheckpoint.x === cp.x && activeCheckpoint.y === cp.y;
+      if (!isSame && rectsOverlap(player, cpBox)) {
+        activeCheckpoint = { x: cp.x, y: cp.y };
+        window.soundEngine.checkpoint();
+        spawnParticles(cp.x + 13, cp.y + 10, '#4ade80', 22, 190);
+      }
+    }
+
     // Shards
     for (const sh of shards) {
       if (sh.collected) continue;
@@ -1256,17 +1358,55 @@
       ctx.restore();
     }
 
-    // Portal
+    // Checkpoints (animated crystal beacon)
+    for (const cp of level.checkpoints || []) {
+      const active = activeCheckpoint && activeCheckpoint.x === cp.x && activeCheckpoint.y === cp.y;
+      const cx = cp.x + 13;
+      const cy = cp.y + 18 + Math.sin(animClock * 3.5) * 3;
+      ctx.save();
+      // Pedestal pole
+      ctx.strokeStyle = active ? '#4ade80' : '#475569';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cp.y + 34);
+      ctx.lineTo(cx, cy + 6);
+      ctx.stroke();
+      // Crystal
+      ctx.translate(cx, cy - 6);
+      ctx.fillStyle = active ? '#4ade80' : '#64748b';
+      if (active) {
+        ctx.shadowColor = '#4ade80';
+        ctx.shadowBlur = 16;
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, -11); ctx.lineTo(8, 0); ctx.lineTo(0, 11); ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Portal (with rotating orbital energy rings)
     const allCollected = shards.every((s) => s.collected);
     ctx.save();
     ctx.translate(level.portal.x, level.portal.y);
+    if (allCollected) {
+      ctx.save();
+      ctx.rotate(animClock * 1.4);
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.strokeStyle = allCollected ? '#4ade80' : '#475569';
     ctx.lineWidth = 3;
-    if (allCollected) { ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 20; }
+    if (allCollected) { ctx.shadowColor = '#4ade80'; ctx.shadowBlur = 22; }
     ctx.beginPath();
     ctx.ellipse(0, 0, 22, 34, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = allCollected ? 'rgba(74, 222, 128, 0.25)' : 'rgba(71, 85, 105, 0.15)';
+    ctx.fillStyle = allCollected ? `rgba(74, 222, 128, ${0.2 + Math.sin(animClock * 4) * 0.08})` : 'rgba(71, 85, 105, 0.15)';
     ctx.fill();
     ctx.restore();
 
@@ -1308,22 +1448,43 @@
       ctx.restore();
     }
 
-    // Player
+    // Motion trail ghosts
+    for (const tr of trail) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, tr.life / 0.22) * 0.35;
+      ctx.fillStyle = tr.color;
+      ctx.fillRect(tr.x, tr.y, tr.w, tr.h);
+      ctx.restore();
+    }
+
+    // Player (animated with squash/stretch, lean tilt & blinking visor)
     if (!player.dead) {
       ctx.save();
       const pCol = level.location === 1 ? (phase === 'cyan' ? '#22d3ee' : '#f472b6') : pal.accent;
+      const cx = player.x + player.w / 2;
+      const feetY = gravDir === 1 ? player.y + player.h : player.y;
+      const breath = player.onGround && Math.abs(player.vx) < 10 ? Math.sin(animClock * 4) * 0.03 : 0;
+      const lean = Math.max(-0.14, Math.min(0.14, player.vx * 0.0004));
+
+      ctx.translate(cx, feetY);
+      ctx.rotate(lean * gravDir);
+      ctx.scale(player.sx + breath * 0.5, player.sy - breath);
+
+      const drawY = gravDir === 1 ? -player.h : 0;
       ctx.fillStyle = dashTimer > 0 ? '#10b981' : '#0f172a';
       ctx.strokeStyle = pCol;
       ctx.lineWidth = 2.5;
       ctx.shadowColor = pCol;
-      ctx.shadowBlur = 12;
-      ctx.fillRect(player.x, player.y, player.w, player.h);
-      ctx.strokeRect(player.x, player.y, player.w, player.h);
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-player.w / 2, drawY, player.w, player.h);
+      ctx.strokeRect(-player.w / 2, drawY, player.w, player.h);
 
-      const eyeY = gravDir === 1 ? player.y + 9 : player.y + player.h - 15;
-      const eyeX = player.facing === 1 ? player.x + 12 : player.x + 4;
+      // Blinking visor
+      const blink = Math.sin(animClock * 1.9) > 0.985;
+      const eyeY = gravDir === 1 ? drawY + 9 : drawY + player.h - 15;
+      const eyeX = player.facing === 1 ? -player.w / 2 + 12 : -player.w / 2 + 4;
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(eyeX, eyeY, 10, 6);
+      ctx.fillRect(eyeX, blink ? eyeY + 2 : eyeY, 10, blink ? 2 : 6);
 
       // Prism Shield aura
       if (shieldTimer > 0) {
@@ -1331,7 +1492,7 @@
         ctx.fillStyle = 'rgba(251, 113, 133, 0.18)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 28, 0, Math.PI * 2);
+        ctx.arc(0, drawY + player.h / 2, 28, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -1535,7 +1696,7 @@
     });
 
     const curLoc = window.LOCATIONS.find((l) => l.id === selectedLocTab);
-    locAbilSummary.innerHTML = `<strong>Способности локации:</strong> ${curLoc.abilities.map((a) => `${a.icon} ${a.label}`).join(' · ')}`;
+    locAbilSummary.innerHTML = `<div><strong>Способности:</strong> ${curLoc.abilities.map((a) => `${a.icon} ${a.label}`).join(' · ')}</div><div style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">${curLoc.story || ''}</div>`;
 
     levelsGrid.innerHTML = '';
     window.GAME_LEVELS.filter((l) => l.location === selectedLocTab).forEach((lvl) => {

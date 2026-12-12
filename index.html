@@ -20,6 +20,7 @@
       </div>
       <div class="hud-center">
         <span id="shardCounter" class="badge shard-badge">◆ 0/3</span>
+        <span id="deathCounter" class="badge death-badge">✕ 0</span>
         <span id="timerDisplay" class="badge timer-badge">00:00</span>
       </div>
       <div class="hud-right">
@@ -68,11 +69,21 @@
       </div>
     </div>
 
+    <!-- Story Chapter Banner -->
+    <div id="storyBanner" class="story-banner hidden">
+      <div id="storyBannerTitle" class="story-banner-title"></div>
+      <div id="storyBannerText" class="story-banner-text"></div>
+    </div>
+
     <!-- Start / Main Menu Overlay -->
     <div id="startOverlay" class="overlay">
       <div class="modal-card">
-        <div class="logo-glow">◆ CHRONO PRISM ◆</div>
-        <p class="subtitle">3 локации · 18 уровней · 9 уникальных способностей</p>
+        <div class="title-row">
+          <div class="logo-glow">◆ CHRONO PRISM ◆</div>
+          <span class="version-badge">v0.4</span>
+        </div>
+        <p class="story-box">Год 2147. Древний ИИ «ПРИЗМА» раскололся на 3 нестабильных сектора. Ты — последний Калибратор. Пройди через <strong>Разлом</strong>, <strong>Стазис</strong> и <strong>Цитадель</strong>, чтобы снова зажечь Сердце Призмы.</p>
+        <p class="subtitle">3 локации · 18 уровней · 9 уникальных способностей · чекпоинты</p>
         <div class="locations-preview">
           <div class="loc-prev-card">
             <strong class="c-cyan">Локация 1: Призматический разлом (Ур. 1–6)</strong>
@@ -161,9 +172,9 @@
     <!-- Victory Overlay -->
     <div id="victoryOverlay" class="overlay hidden">
       <div class="modal-card">
-        <div class="logo-glow">✦ ВСЯ ИГРА ПРОЙДЕНА! ✦</div>
-        <p class="subtitle">Все 3 локации и 18 уровней покорены! Время: <strong id="finalTime">00:00</strong></p>
-        <p class="victory-note">Ты освоил все 9 способностей Призмы, Стазиса и Цитадели!</p>
+        <div class="logo-glow">✦ СЕРДЦЕ ПРИЗМЫ ВОССТАНОВЛЕНО! ✦</div>
+        <p class="subtitle">Все 3 локации и 18 уровней пройдены! Время: <strong id="finalTime">00:00</strong> · Смертей: <strong id="finalDeaths">0</strong></p>
+        <p class="victory-note">Сигналы Разлома, Стазиса и Цитадели снова звучат в унисон. Ты спас архитектуру времени.</p>
         <div class="btn-row">
           <button id="btnPlayAgain" class="primary-btn">Сыграть заново</button>
           <button id="btnVictoryLevels" class="secondary-btn">Выбор уровня</button>

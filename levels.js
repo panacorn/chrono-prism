@@ -6,6 +6,7 @@ window.LOCATIONS = [
     id: 1,
     name: 'Призматический разлом',
     subtitle: 'Реальность, Время и Гравитация',
+    story: 'Древний ИИ «ПРИЗМА» раскололся на три нестабильных сектора. Войди в Разлом и стабилизируй фазовые узлы, пока реальность не схлопнулась.',
     palette: { bgTop: '#091128', bgAlt: '#160b24', accent: '#22d3ee', solidFill: '#182342', solidStroke: '#3b5284' },
     abilities: [
       { key: 'phase',  label: 'ФАЗА',  icon: '◈', colorClass: 'abil-cyan',   desc: 'Переключает мир между Цианом и Маджентой' },
@@ -17,6 +18,7 @@ window.LOCATIONS = [
     id: 2,
     name: 'Хроно-стазис',
     subtitle: 'Рывок, Заморозка и Свап-куб',
+    story: 'Разлом стабилизирован, но ядро времени застряло в петле. Старые модули отключены — активируй протокол Стазиса и прорвись к центру.',
     palette: { bgTop: '#061a19', bgAlt: '#171506', accent: '#10b981', solidFill: '#112a29', solidStroke: '#2dd4bf' },
     abilities: [
       { key: 'dash',   label: 'РЫВОК',  icon: '⚡', colorClass: 'abil-emerald', desc: 'Быстрый рывок сквозь хрупкие стены и лазеры' },
@@ -28,6 +30,7 @@ window.LOCATIONS = [
     id: 3,
     name: 'Векторная цитадель',
     subtitle: 'Аэро-ступень, Гарпун и Призменный щит',
+    story: 'Последний рубеж — Цитадель Архитектора. Без гарпуна, аэро-ступеней и щита сюда не пробраться. Верни свет в Сердце Призмы.',
     palette: { bgTop: '#0d102b', bgAlt: '#240b18', accent: '#f59e0b', solidFill: '#1e1b3a', solidStroke: '#818cf8' },
     abilities: [
       { key: 'aero',   label: 'СТУПЕНЬ', icon: '▬', colorClass: 'abil-sky',   desc: 'Создаёт под ногами временную платформу в воздухе' },
@@ -77,6 +80,7 @@ window.GAME_LEVELS = [
     width: 1750, height: 660,
     unlockedAbilities: [true, true, false],
     spawn: { x: 70, y: 480 },
+    checkpoints: [ { x: 650, y: 421 } ],
     portal: { x: 1645, y: 350 },
     hints: [
       { x: 250, y: 430, text: 'Поставь [ЯКОРЬ] на плиту, чтобы Эхо держало ворота открытыми' },
@@ -125,6 +129,7 @@ window.GAME_LEVELS = [
     width: 1850, height: 680,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 500 },
+    checkpoints: [ { x: 960, y: 466 } ],
     portal: { x: 1745, y: 125 },
     hints: [
       { x: 210, y: 455, text: 'Нажми [ГРАВ], чтобы перевернуть гравитацию!' },
@@ -175,6 +180,7 @@ window.GAME_LEVELS = [
     width: 1950, height: 700,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 520 },
+    checkpoints: [ { x: 1085, y: 426 } ],
     portal: { x: 1835, y: 500 },
     hints: [
       { x: 260, y: 470, text: 'Оставь Якорь на потолочной плите, затем пройди закрытый коридор' }
@@ -230,6 +236,7 @@ window.GAME_LEVELS = [
     width: 2100, height: 740,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 560 },
+    checkpoints: [ { x: 765, y: 266 } ],
     portal: { x: 1990, y: 200 },
     hints: [],
     platforms: [
@@ -287,6 +294,7 @@ window.GAME_LEVELS = [
     width: 2250, height: 760,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 580 },
+    checkpoints: [ { x: 760, y: 506 } ],
     portal: { x: 2135, y: 370 },
     hints: [
       { x: 190, y: 525, text: 'Финал Разлома! Поставь Якорь на плите и успей пройти к порталу!' }
@@ -379,6 +387,7 @@ window.GAME_LEVELS = [
     width: 1800, height: 640,
     unlockedAbilities: [true, true, false],
     spawn: { x: 70, y: 470 },
+    checkpoints: [ { x: 800, y: 446 } ],
     portal: { x: 1690, y: 260 },
     hints: [
       { x: 310, y: 410, text: '[СТАЗИС] замораживает быстрые платформы и импульсные лазеры на 3.5с!' }
@@ -413,6 +422,7 @@ window.GAME_LEVELS = [
     width: 1900, height: 680,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 510 },
+    checkpoints: [ { x: 780, y: 486 } ],
     portal: { x: 1790, y: 240 },
     hints: [
       { x: 250, y: 455, text: '[СВАП] бросает Энерго-куб, а повторное нажатие меняет тебя с ним местами!' },
@@ -461,6 +471,7 @@ window.GAME_LEVELS = [
     width: 2000, height: 700,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 520 },
+    checkpoints: [ { x: 730, y: 356 } ],
     portal: { x: 1890, y: 250 },
     hints: [],
     platforms: [
@@ -506,6 +517,7 @@ window.GAME_LEVELS = [
     width: 2100, height: 720,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 540 },
+    checkpoints: [ { x: 1065, y: 396 } ],
     portal: { x: 1990, y: 220 },
     hints: [],
     platforms: [
@@ -553,6 +565,7 @@ window.GAME_LEVELS = [
     width: 2250, height: 740,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 560 },
+    checkpoints: [ { x: 1060, y: 486 } ],
     portal: { x: 2145, y: 210 },
     hints: [],
     platforms: [
@@ -634,6 +647,7 @@ window.GAME_LEVELS = [
     width: 2450, height: 680,
     unlockedAbilities: [true, true, false],
     spawn: { x: 70, y: 520 },
+    checkpoints: [ { x: 825, y: 446 } ],
     portal: { x: 2330, y: 200 },
     hints: [
       { x: 310, y: 455, text: 'В красной зоне ступени заблокированы — жми [ГАРПУН]!' }
@@ -676,6 +690,7 @@ window.GAME_LEVELS = [
     width: 1950, height: 680,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 520 },
+    checkpoints: [ { x: 675, y: 486 } ],
     portal: { x: 1830, y: 450 },
     hints: [
       { x: 350, y: 450, text: 'Включи [ЩИТ] внутри лазера рядом с приёмником, чтобы зарядить его!' }
@@ -724,6 +739,7 @@ window.GAME_LEVELS = [
     width: 2550, height: 720,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 560 },
+    checkpoints: [ { x: 1110, y: 366 } ],
     portal: { x: 2440, y: 180 },
     hints: [],
     platforms: [
@@ -776,6 +792,7 @@ window.GAME_LEVELS = [
     width: 2150, height: 740,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 580 },
+    checkpoints: [ { x: 1205, y: 426 } ],
     portal: { x: 2040, y: 200 },
     hints: [],
     platforms: [
@@ -827,6 +844,7 @@ window.GAME_LEVELS = [
     width: 2850, height: 760,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 600 },
+    checkpoints: [ { x: 1215, y: 386 } ],
     portal: { x: 2740, y: 180 },
     hints: [
       { x: 230, y: 540, text: 'Финал Цитадели! Комбинируй Ступень, Гарпун и Щит!' }
