@@ -631,36 +631,44 @@ window.GAME_LEVELS = [
 
   {
     id: 14, location: 3, name: 'Магнитный вектор',
-    width: 1900, height: 680,
+    width: 2450, height: 680,
     unlockedAbilities: [true, true, false],
     spawn: { x: 70, y: 520 },
-    portal: { x: 1790, y: 200 },
+    portal: { x: 2330, y: 200 },
     hints: [
-      { x: 310, y: 455, text: 'Нажми [ГАРПУН], чтобы притянуться к светящемуся магнитному узлу!' }
+      { x: 310, y: 455, text: 'В красной зоне ступени заблокированы — жми [ГАРПУН]!' }
     ],
     platforms: [
-      { x: 0, y: 0, w: 1900, h: 32, type: 'solid' },
+      { x: 0, y: 0, w: 2450, h: 32, type: 'solid' },
       { x: 0, y: 0, w: 30, h: 680, type: 'solid' },
-      { x: 1870, y: 0, w: 30, h: 680, type: 'solid' },
+      { x: 2420, y: 0, w: 30, h: 680, type: 'solid' },
       { x: 0, y: 590, w: 310, h: 90, type: 'solid' },
       { x: 780, y: 480, w: 240, h: 200, type: 'solid' },
-      { x: 1480, y: 270, w: 390, h: 410, type: 'solid' }
+      { x: 1480, y: 390, w: 240, h: 290, type: 'solid' },
+      { x: 2050, y: 270, w: 370, h: 410, type: 'solid' }
     ],
     movingPlatforms: [],
+    noAeroZones: [
+      { x: 310, y: 32, w: 470, h: 630 },
+      { x: 1020, y: 32, w: 460, h: 630 },
+      { x: 1720, y: 32, w: 330, h: 630 }
+    ],
     grapplePoints: [
       { x: 540, y: 270 },
-      { x: 1180, y: 200 },
-      { x: 1380, y: 150 }
+      { x: 1180, y: 220 },
+      { x: 1380, y: 170 },
+      { x: 1880, y: 160 }
     ],
     hazards: [
       { x: 310, y: 662, w: 470, h: 18, dir: 'up' },
-      { x: 1020, y: 662, w: 460, h: 18, dir: 'up' }
+      { x: 1020, y: 662, w: 460, h: 18, dir: 'up' },
+      { x: 1720, y: 662, w: 330, h: 18, dir: 'up' }
     ],
     lasers: [
       { x: 900, y: 32, w: 18, h: 280, phase: 'all' }
     ],
     plates: [], gates: [], receptors: [],
-    shards: [ { x: 540, y: 325 }, { x: 1180, y: 255 }, { x: 1380, y: 205 } ]
+    shards: [ { x: 540, y: 325 }, { x: 1180, y: 275 }, { x: 1380, y: 225 }, { x: 1880, y: 215 } ]
   },
 
   {
@@ -687,6 +695,9 @@ window.GAME_LEVELS = [
     grapplePoints: [
       { x: 1120, y: 240 }
     ],
+    noAeroZones: [
+      { x: 1040, y: 32, w: 160, h: 630 }
+    ],
     hazards: [
       { x: 1040, y: 662, w: 160, h: 18, dir: 'up' },
       { x: 1450, y: 662, w: 70, h: 18, dir: 'up' }
@@ -710,38 +721,45 @@ window.GAME_LEVELS = [
 
   {
     id: 16, location: 3, name: 'Башня турелей',
-    width: 2050, height: 720,
+    width: 2550, height: 720,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 560 },
-    portal: { x: 1940, y: 180 },
+    portal: { x: 2440, y: 180 },
     hints: [],
     platforms: [
-      { x: 0, y: 0, w: 2050, h: 32, type: 'solid' },
+      { x: 0, y: 0, w: 2550, h: 32, type: 'solid' },
       { x: 0, y: 0, w: 30, h: 720, type: 'solid' },
-      { x: 2020, y: 0, w: 30, h: 720, type: 'solid' },
+      { x: 2520, y: 0, w: 30, h: 720, type: 'solid' },
       { x: 0, y: 630, w: 340, h: 90, type: 'solid' },
       { x: 580, y: 520, w: 260, h: 200, type: 'solid' },
       { x: 1080, y: 400, w: 260, h: 320, type: 'solid' },
       { x: 1270, y: 32, w: 24, h: 228, type: 'solid' },
-      { x: 1680, y: 250, w: 340, h: 470, type: 'solid' }
+      { x: 1680, y: 350, w: 240, h: 370, type: 'solid' },
+      { x: 2220, y: 250, w: 300, h: 470, type: 'solid' }
     ],
     movingPlatforms: [
-      { x: 1420, y: 360, w: 110, h: 20, dx: 130, dy: -80, speed: 140, type: 'solid' }
+      { x: 1400, y: 380, w: 110, h: 20, dx: 130, dy: -60, speed: 125, type: 'solid' }
+    ],
+    noAeroZones: [
+      { x: 340, y: 32, w: 240, h: 670 },
+      { x: 840, y: 32, w: 240, h: 670 },
+      { x: 1920, y: 32, w: 300, h: 670 }
     ],
     grapplePoints: [
       { x: 460, y: 310 },
       { x: 960, y: 210 },
-      { x: 1550, y: 140 }
+      { x: 2070, y: 150 }
     ],
     hazards: [
       { x: 340, y: 702, w: 240, h: 18, dir: 'up' },
       { x: 840, y: 702, w: 240, h: 18, dir: 'up' },
-      { x: 1340, y: 702, w: 340, h: 18, dir: 'up' }
+      { x: 1340, y: 702, w: 340, h: 18, dir: 'up' },
+      { x: 1920, y: 702, w: 300, h: 18, dir: 'up' }
     ],
     lasers: [
       { x: 710, y: 32, w: 18, h: 488, phase: 'all' },
       { x: 1180, y: 32, w: 18, h: 368, phase: 'all' },
-      { x: 1810, y: 32, w: 18, h: 218, phase: 'all' }
+      { x: 1810, y: 32, w: 18, h: 318, phase: 'all' }
     ],
     receptors: [
       { id: 'r16', x: 1220, y: 320, w: 26, h: 44, gateId: 'g16' }
@@ -750,7 +768,7 @@ window.GAME_LEVELS = [
     gates: [
       { id: 'g16', x: 1270, y: 260, w: 24, h: 140 }
     ],
-    shards: [ { x: 460, y: 365 }, { x: 960, y: 265 }, { x: 1550, y: 195 } ]
+    shards: [ { x: 460, y: 365 }, { x: 960, y: 265 }, { x: 1810, y: 295 }, { x: 2070, y: 205 } ]
   },
 
   {
@@ -778,6 +796,11 @@ window.GAME_LEVELS = [
       { x: 1560, y: 190 },
       { x: 1740, y: 150 }
     ],
+    noAeroZones: [
+      { x: 260, y: 32, w: 360, h: 690 },
+      { x: 840, y: 32, w: 340, h: 690 },
+      { x: 1400, y: 32, w: 450, h: 690 }
+    ],
     hazards: [
       { x: 260, y: 722, w: 360, h: 18, dir: 'up' },
       { x: 840, y: 722, w: 340, h: 18, dir: 'up' },
@@ -801,46 +824,54 @@ window.GAME_LEVELS = [
 
   {
     id: 18, location: 3, name: 'Вершина Цитадели',
-    width: 2350, height: 760,
+    width: 2850, height: 760,
     unlockedAbilities: [true, true, true],
     spawn: { x: 70, y: 600 },
-    portal: { x: 2240, y: 190 },
+    portal: { x: 2740, y: 180 },
     hints: [
-      { x: 230, y: 540, text: 'Финал Цитадели! Пройди последний рубеж!' }
+      { x: 230, y: 540, text: 'Финал Цитадели! Комбинируй Ступень, Гарпун и Щит!' }
     ],
     platforms: [
-      { x: 0, y: 0, w: 2350, h: 32, type: 'solid' },
+      { x: 0, y: 0, w: 2850, h: 32, type: 'solid' },
       { x: 0, y: 0, w: 30, h: 760, type: 'solid' },
-      { x: 2320, y: 0, w: 30, h: 760, type: 'solid' },
+      { x: 2820, y: 0, w: 30, h: 760, type: 'solid' },
       { x: 0, y: 670, w: 260, h: 90, type: 'solid' },
       { x: 580, y: 540, w: 240, h: 220, type: 'solid' },
       { x: 760, y: 32, w: 24, h: 368, type: 'solid' },
       { x: 1180, y: 420, w: 240, h: 340, type: 'solid' },
       { x: 1740, y: 330, w: 220, h: 430, type: 'solid' },
       { x: 1910, y: 32, w: 24, h: 158, type: 'solid' },
-      { x: 2100, y: 260, w: 220, h: 500, type: 'solid' }
+      { x: 2140, y: 360, w: 220, h: 400, type: 'solid' },
+      { x: 2600, y: 250, w: 220, h: 510, type: 'solid' }
     ],
     movingPlatforms: [
-      { x: 920, y: 470, w: 100, h: 20, dx: 140, dy: -60, speed: 150, type: 'solid' }
+      { x: 900, y: 470, w: 110, h: 20, dx: 150, dy: -50, speed: 120, type: 'solid' }
+    ],
+    noAeroZones: [
+      { x: 260, y: 32, w: 320, h: 710 },
+      { x: 1420, y: 32, w: 320, h: 710 },
+      { x: 2360, y: 32, w: 240, h: 710 }
     ],
     grapplePoints: [
       { x: 400, y: 380 },
       { x: 1520, y: 210 },
       { x: 1660, y: 170 },
-      { x: 2020, y: 130 }
+      { x: 2480, y: 140 }
     ],
     hazards: [
       { x: 260, y: 742, w: 320, h: 18, dir: 'up' },
       { x: 820, y: 742, w: 360, h: 18, dir: 'up' },
       { x: 1420, y: 742, w: 320, h: 18, dir: 'up' },
-      { x: 1960, y: 742, w: 140, h: 18, dir: 'up' }
+      { x: 1960, y: 742, w: 180, h: 18, dir: 'up' },
+      { x: 2360, y: 742, w: 240, h: 18, dir: 'up' }
     ],
     lasers: [
       { x: 490, y: 32, w: 18, h: 680, phase: 'all' },
       { x: 690, y: 32, w: 18, h: 508, phase: 'all' },
       { x: 1300, y: 32, w: 18, h: 388, phase: 'all' },
       { x: 1590, y: 32, w: 18, h: 680, phase: 'all' },
-      { x: 1840, y: 32, w: 18, h: 298, phase: 'all' }
+      { x: 1840, y: 32, w: 18, h: 298, phase: 'all' },
+      { x: 2250, y: 32, w: 18, h: 328, phase: 'all' }
     ],
     receptors: [
       { id: 'r18a', x: 720, y: 460, w: 26, h: 44, gateId: 'g18a' },
@@ -851,6 +882,6 @@ window.GAME_LEVELS = [
       { id: 'g18a', x: 760, y: 400, w: 24, h: 140 },
       { id: 'g18b', x: 1910, y: 190, w: 24, h: 140 }
     ],
-    shards: [ { x: 400, y: 435 }, { x: 1300, y: 340 }, { x: 2020, y: 185 } ]
+    shards: [ { x: 400, y: 435 }, { x: 1300, y: 340 }, { x: 2250, y: 290 }, { x: 2480, y: 195 } ]
   }
 ];

@@ -195,7 +195,8 @@
   let swapCube = null; // { x, y, w, h, vx, vy, state: 'world'|'swapped' }
 
   // Loc 3 state
-  let aeroPlats = []; // [{ x, y, w, h, timer }]
+  let aeroPlats = []; // [{ x, y, w, h, timer, isAero: true }]
+  let aeroCharges = AERO_MAX;
   let hookState = null; // { tx, ty }
   let shieldTimer = 0;
   let shieldCd = 0;
@@ -281,7 +282,8 @@
       coyote: 0,
       facing: 1,
       dead: false,
-      deathTimer: 0
+      deathTimer: 0,
+      standingOn: null
     };
 
     // Reset all ability states cleanly
@@ -297,6 +299,7 @@
     swapCube = null;
 
     aeroPlats = [];
+    aeroCharges = AERO_MAX;
     hookState = null;
     shieldTimer = 0;
     shieldCd = 0;
@@ -310,7 +313,7 @@
 
     shards = level.shards.map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
     movingPlats = (level.movingPlatforms || []).map((m) => ({
-      ...m, startX: m.x, startY: m.y, t: 0, vx: 0, vy: 0
+      ...m, startX: m.x, startY: m.y, t: 0, vx: 0, vy: 0, moveX: 0, moveY: 0
     }));
 
     camera.x = Math.max(0, Math.min(level.width - LOGICAL_W, player.x - LOGICAL_W * 0.4));
@@ -369,7 +372,8 @@
         }
       } else if (level.location === 3) {
         if (i === 0) {
-          statusText = `СТУПЕНЬ (${aeroPlats.length}/${AERO_MAX})`;
+          statusText = isInsideNoAero() ? 'ЗАБЛОКИРОВАНО!' : `СТУПЕНЬ (${aeroCharges}/${AERO_MAX})`;
+          if (isInsideNoAero()) cls = 'ability-pill ability-locked';
         } else if (i === 1) {
           const near = findNearestGrapple();
           statusText = hookState ? 'ПРИТЯЖЕНИЕ!' : near ? 'ГАРПУН: ЦЕЛЬ!' : 'ГАРПУН: НЕТ ЦЕЛИ';
@@ -385,6 +389,11 @@
       ui.tBtn.className = `t-btn t-abil ${ab.colorClass}`;
       ui.tBtn.style.opacity = tOpacity;
     });
+  }
+
+  function isInsideNoAero() {
+    if (!level || !level.noAeroZones || !player) return false;
+    return level.noAeroZones.some((z) => rectsOverlap(player, z));
   }
 
   function findNearestGrapple() {
@@ -506,19 +515,27 @@
       }
     } else if (level.location === 3) {
       if (slot === 0) {
-        // AERO-STEP
+        // AERO-STEP (limited charges per real ground touch + blocked in noAeroZones)
+        if (isInsideNoAero()) {
+          spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
+          return;
+        }
+        if (aeroCharges <= 0) return;
+        aeroCharges -= 1;
         if (aeroPlats.length >= AERO_MAX) aeroPlats.shift();
         const plat = {
           x: player.x + player.w / 2 - 48,
           y: player.y + player.h,
           w: 96,
           h: 16,
-          timer: AERO_DURATION
+          timer: AERO_DURATION,
+          isAero: true
         };
         aeroPlats.push(plat);
         if (player.vy >= 0) {
           player.vy = 0;
           player.onGround = true;
+          player.standingOn = plat;
           player.coyote = COYOTE_TIME;
         }
         window.soundEngine.aero();
@@ -676,7 +693,7 @@
       if (pt.life <= 0) particles.splice(i, 1);
     }
 
-    // Update moving platforms (frozen during Stasis!)
+    // Update moving platforms (frozen during Stasis!) with exact frame delta carry
     if (stasisTimer <= 0) {
       for (const m of movingPlats) {
         const prevX = m.x;
@@ -686,11 +703,13 @@
         const wave = (1 - Math.cos(m.t * Math.PI)) * 0.5;
         m.x = m.startX + m.dx * wave;
         m.y = m.startY + m.dy * wave;
-        m.vx = (m.x - prevX) / Math.max(dt, 0.0001);
-        m.vy = (m.y - prevY) / Math.max(dt, 0.0001);
+        m.moveX = m.x - prevX;
+        m.moveY = m.y - prevY;
+        m.vx = m.moveX / Math.max(dt, 0.0001);
+        m.vy = m.moveY / Math.max(dt, 0.0001);
       }
     } else {
-      for (const m of movingPlats) { m.vx = 0; m.vy = 0; }
+      for (const m of movingPlats) { m.moveX = 0; m.moveY = 0; m.vx = 0; m.vy = 0; }
     }
 
     if (player.dead) {
@@ -761,6 +780,45 @@
 
     const solids = getActiveSolids(true);
 
+    // Carry player riding a moving platform BEFORE player movement (with wall collision!)
+    if (player.standingOn && player.standingOn.moveX !== undefined && isPlatformSolid(player.standingOn)) {
+      const mp = player.standingOn;
+      if (mp.moveX !== 0) {
+        player.x += mp.moveX;
+        for (const s of solids) {
+          if (s === mp) continue;
+          if (rectsOverlap(player, s)) {
+            if (mp.moveX > 0) player.x = s.x - player.w;
+            else player.x = s.x + s.w;
+          }
+        }
+      }
+      if (mp.moveY !== 0) {
+        player.y += mp.moveY;
+        for (const s of solids) {
+          if (s === mp) continue;
+          if (rectsOverlap(player, s)) {
+            if (mp.moveY > 0) player.y = s.y - player.h;
+            else player.y = s.y + s.h;
+          }
+        }
+      }
+    }
+
+    // Carry swapCube if resting on a moving platform
+    if (swapCube && swapCube.vy === 0) {
+      for (const mp of movingPlats) {
+        if (!isPlatformSolid(mp)) continue;
+        const feetMatch = Math.abs((swapCube.y + swapCube.h) - (mp.y - mp.moveY)) <= 4;
+        const xOverlap = swapCube.x < mp.x - mp.moveX + mp.w && swapCube.x + swapCube.w > mp.x - mp.moveX;
+        if (feetMatch && xOverlap) {
+          swapCube.x += mp.moveX;
+          swapCube.y += mp.moveY;
+          break;
+        }
+      }
+    }
+
     // Move X & break fragile walls if dashing!
     player.x += player.vx * dt;
     for (const s of solids) {
@@ -772,6 +830,10 @@
           spawnParticles(s.x + s.w / 2, player.y + player.h / 2, '#10b981', 20, 220);
           continue;
         }
+        // If a vertical moving platform just grazed the player's feet, let Y-pass seat them on top instead of ejecting sideways!
+        if (s.moveY !== undefined && s.moveY < 0 && gravDir === 1 && (player.y + player.h - s.y) <= 18) {
+          continue;
+        }
         if (player.vx > 0) player.x = s.x - player.w;
         else if (player.vx < 0) player.x = s.x + s.w;
         if (hookState) hookState = null;
@@ -781,17 +843,18 @@
     // Move Y
     player.y += player.vy * dt;
     player.onGround = false;
-    let standingPlatform = null;
+    player.standingOn = null;
 
     for (const s of solids) {
       if (s.type === 'fragile' && brokenWalls.has(s)) continue;
       if (rectsOverlap(player, s)) {
-        if (player.vy * gravDir > 0) {
+        if (player.vy * gravDir >= 0) {
           if (gravDir === 1) player.y = s.y - player.h;
           else player.y = s.y + s.h;
           player.vy = 0;
           player.onGround = true;
-          standingPlatform = s;
+          player.standingOn = s;
+          if (!s.isAero) aeroCharges = AERO_MAX;
         } else if (player.vy * gravDir < 0) {
           if (gravDir === 1) player.y = s.y + s.h;
           else player.y = s.y - player.h;
@@ -800,8 +863,18 @@
       }
     }
 
-    if (standingPlatform && standingPlatform.vx !== undefined) {
-      player.x += standingPlatform.vx * dt;
+    // Also resolve if an upward-moving platform still overlaps the player's bottom
+    for (const mp of movingPlats) {
+      if (!isPlatformSolid(mp)) continue;
+      if (rectsOverlap(player, mp)) {
+        if (gravDir === 1 && (player.y + player.h - mp.y) <= 24) {
+          player.y = mp.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.standingOn = mp;
+          aeroCharges = AERO_MAX;
+        }
+      }
     }
 
     // Update Swap Cube
@@ -983,6 +1056,19 @@
       ctx.setLineDash([]);
     }
 
+    // No-Aero Interference Zones (forces Grapple Hook!)
+    for (const z of level.noAeroZones || []) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+      ctx.fillRect(z.x, z.y, z.w, z.h);
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.35)';
+      ctx.setLineDash([6, 6]);
+      ctx.strokeRect(z.x, z.y, z.w, z.h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(252, 165, 165, 0.65)';
+      ctx.font = '700 11px -apple-system, sans-serif';
+      ctx.fillText('✕ БЕЗ СТУПЕНЕЙ · ГАРПУН', z.x + z.w / 2, z.y + 18);
+    }
+
     // Platforms
     const drawPlatform = (p) => {
       if (p.type === 'fragile' && brokenWalls.has(p)) return;
@@ -1069,8 +1155,19 @@
       ctx.strokeRect(rec.x, rec.y, rec.w, rec.h);
     }
 
-    // Grapple Points (Loc 3)
+    // Grapple Points (Loc 3) + targeting line when in range
     const nearestGp = findNearestGrapple();
+    if (nearestGp && level.unlockedAbilities[1] && !hookState && !player.dead) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(player.x + player.w / 2, player.y + player.h / 2);
+      ctx.lineTo(nearestGp.x, nearestGp.y);
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const gp of level.grapplePoints || []) {
       const isTarget = nearestGp === gp;
       ctx.save();
