@@ -350,7 +350,7 @@
       storyBanner.style.borderColor = locMeta.palette.accent;
       storyBannerTitle.style.color = locMeta.palette.accent;
       storyBanner.classList.remove('hidden');
-      storyTimer = 5.5;
+      storyTimer = 15.0;
     }
 
     applyTouchSettings();
@@ -1321,26 +1321,6 @@
       ctx.restore();
     }
 
-    // Squash & stretch recovery + landing pop
-    if (player.onGround && !player.wasOnGround) {
-      player.sx = 1.24;
-      player.sy = 0.78;
-    }
-    player.wasOnGround = player.onGround;
-    player.sx += (1 - player.sx) * Math.min(1, dt * 14);
-    player.sy += (1 - player.sy) * Math.min(1, dt * 14);
-
-    // Checkpoints activation
-    for (const cp of level.checkpoints || []) {
-      const cpBox = { x: cp.x - 16, y: cp.y - 16, w: 58, h: 66 };
-      const isSame = activeCheckpoint && activeCheckpoint.x === cp.x && activeCheckpoint.y === cp.y;
-      if (!isSame && rectsOverlap(player, cpBox)) {
-        activeCheckpoint = { x: cp.x, y: cp.y };
-        window.soundEngine.checkpoint();
-        spawnParticles(cp.x + 13, cp.y + 10, '#4ade80', 22, 190);
-      }
-    }
-
     // Shards
     for (const sh of shards) {
       if (sh.collected) continue;
@@ -1661,6 +1641,8 @@
     pauseOverlay.classList.add('hidden');
     hud.classList.add('hidden');
     abilityBar.classList.add('hidden');
+    storyBanner.classList.add('hidden');
+    storyTimer = 0;
     applyTouchSettings();
     refreshContinueButton();
     startOverlay.classList.remove('hidden');
