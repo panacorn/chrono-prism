@@ -70,6 +70,10 @@ class SoundEngine {
 
   shard()       { this.tone(660, 880, 0.1, 'sine', 0.12); this.tone(880, 1320, 0.16, 'sine', 0.1, 0.07); }
   checkpoint()  { this.tone(523.25, 659.25, 0.12, 'sine', 0.12); this.tone(659.25, 1046.5, 0.18, 'triangle', 0.11, 0.08); }
+  bounce()      { this.tone(240, 760, 0.16, 'triangle', 0.13); }
+  boost()       { this.tone(360, 920, 0.14, 'sawtooth', 0.08); }
+  teleport()    { this.tone(720, 320, 0.12, 'sine', 0.11); this.tone(320, 1080, 0.14, 'sine', 0.1, 0.06); }
+  crumble()     { this.tone(220, 110, 0.14, 'square', 0.07); }
   plate()       { this.tone(440, 660, 0.1, 'square', 0.06); }
   death()       { this.tone(220, 65, 0.28, 'sawtooth', 0.12); }
   win() {

@@ -58,8 +58,13 @@
     <div id="editorUI" class="editor-ui hidden">
       <div class="ed-topbar">
         <span class="ed-title">✎ РЕДАКТОР</span>
-        <span class="ed-hint">Клик/тап — поставить · Зажать — растянуть · ПКМ/Ластик — удалить · WASD — камера</span>
+        <span class="ed-hint">Выбрать ⬚ — рамка/перенос · R — поворот · Ctrl+Z/Y — отмена/повтор · ПКМ — удалить</span>
         <div class="ed-top-actions">
+          <button id="btnEdUndo" class="secondary-btn sm-btn" title="Отменить (Ctrl+Z)">↶</button>
+          <button id="btnEdRedo" class="secondary-btn sm-btn" title="Повторить (Ctrl+Y)">↷</button>
+          <button id="btnEdRotate" class="secondary-btn sm-btn" title="Повернуть (R)">↻ ↑</button>
+          <button id="btnEdDupSel" class="secondary-btn sm-btn hidden" title="Копировать выбранное">⧉</button>
+          <button id="btnEdDelSel" class="danger-btn sm-btn hidden" title="Удалить выбранное (Del)">🗑</button>
           <button id="btnEdTest" class="primary-btn sm-btn">▶ ТЕСТ</button>
           <button id="btnEdSettings" class="secondary-btn sm-btn">⚙ Способности и Читы</button>
           <button id="btnEdShare" class="secondary-btn sm-btn">💾 Сохранить / ID</button>

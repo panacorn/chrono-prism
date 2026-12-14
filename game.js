@@ -231,6 +231,10 @@
   let shieldTimer = 0;
   let shieldCd = 0;
   let reflectedRays = []; // visual beams
+  let boostTimer = 0;
+  let boostDir = 1;
+  let teleportCd = 0;
+  let crumbleState = new Map(); // plat -> { phase: 'shaking'|'broken', timer }
 
   const stars = Array.from({ length: 75 }, () => ({
     x: Math.random() * 2400,
@@ -359,6 +363,9 @@
     shieldTimer = 0;
     shieldCd = 0;
     reflectedRays = [];
+    boostTimer = 0;
+    teleportCd = 0;
+    crumbleState = new Map();
 
     openGates = new Set();
     particles = [];
@@ -466,9 +473,10 @@
     touchAbilitiesEl.innerHTML = '';
 
     activeList.forEach((ab, i) => {
-      const keyTxt = i < 3 && activeList.length <= 3
-        ? formatKeyCode(bindings[keyActions[i]][0])
-        : String(i + 1);
+      const customCode = isCustomMode && level.customKeyMap && level.customKeyMap[ab.key];
+      const keyTxt = customCode
+        ? formatKeyCode(customCode)
+        : (i < 3 && activeList.length <= 3 ? formatKeyCode(bindings[keyActions[i]][0]) : String(i + 1));
 
       const pill = document.createElement('button');
       pill.type = 'button';
@@ -510,7 +518,8 @@
     timerDisplay.textContent = formatTime(totalRunTime);
 
     const activeList = getActiveAbilities();
-    const sig = activeList.map((a) => `${a.key}:${a.unlocked !== false}`).join(',') + '|' + bindings.ability1[0] + bindings.ability2[0] + bindings.ability3[0];
+    const cMapSig = isCustomMode && level.customKeyMap ? JSON.stringify(level.customKeyMap) : '';
+    const sig = activeList.map((a) => `${a.key}:${a.unlocked !== false}`).join(',') + '|' + bindings.ability1[0] + bindings.ability2[0] + bindings.ability3[0] + '|' + cMapSig;
     if (sig !== renderedAbilitySig) {
       renderedAbilitySig = sig;
       rebuildDynamicAbilityUI(activeList);
@@ -725,6 +734,10 @@
   function isPlatformSolid(p) {
     if (p.type === 'solid') return true;
     if (p.type === 'fragile') return !brokenWalls.has(p);
+    if (p.type === 'crumble') {
+      const st = crumbleState.get(p);
+      return !(st && st.phase === 'broken');
+    }
     if (level.location === 1 || isCustomMode) return p.type === phase;
     return true;
   }
@@ -853,6 +866,21 @@
       lastHookTimer = Math.max(0, lastHookTimer - dt);
       if (lastHookTimer === 0) lastHookGp = null;
     }
+    if (boostTimer > 0) boostTimer = Math.max(0, boostTimer - dt);
+    if (teleportCd > 0) teleportCd = Math.max(0, teleportCd - dt);
+
+    // Update crumble platforms (shake -> break -> respawn)
+    for (const [plat, st] of crumbleState.entries()) {
+      st.timer -= dt;
+      if (st.phase === 'shaking' && st.timer <= 0) {
+        st.phase = 'broken';
+        st.timer = 2.5;
+        window.soundEngine.crumble();
+        spawnParticles(plat.x + plat.w / 2, plat.y + plat.h / 2, '#f59e0b', 14, 150);
+      } else if (st.phase === 'broken' && st.timer <= 0) {
+        crumbleState.delete(plat);
+      }
+    }
 
     if (stasisTimer <= 0) {
       pulseClock += dt;
@@ -936,6 +964,11 @@
       dashTimer = Math.max(0, dashTimer - dt);
       player.vx = player.facing * DASH_SPEED;
       player.vy = 0;
+    } else if (boostTimer > 0) {
+      player.vx = boostDir * 620;
+      player.vy += GRAVITY * gravDir * dt;
+      if (gravDir === 1 && player.vy > MAX_FALL) player.vy = MAX_FALL;
+      if (gravDir === -1 && player.vy < -MAX_FALL) player.vy = -MAX_FALL;
     } else {
       player.vx = dir * MOVE_SPEED;
       player.vy += GRAVITY * gravDir * dt;
@@ -1062,6 +1095,9 @@
           player.onGround = true;
           player.standingOn = s;
           if (!s.isAero) aeroCharges = AERO_MAX;
+          if (s.type === 'crumble' && !crumbleState.has(s)) {
+            crumbleState.set(s, { phase: 'shaking', timer: 0.48 });
+          }
         } else if (player.vy * gravDir < 0) {
           if (gravDir === 1) player.y = s.y + s.h;
           else player.y = s.y - player.h;
@@ -1167,6 +1203,52 @@
     player.wasOnGround = player.onGround;
     player.sx += (1 - player.sx) * Math.min(1, dt * 14);
     player.sy += (1 - player.sy) * Math.min(1, dt * 14);
+
+    // Fun Sandbox Objects: Bounce Pads, Speed Boosts, Teleporters
+    for (const b of level.bounces || []) {
+      if (rectsOverlap(player, b)) {
+        const d = b.dir || 'up';
+        if (d === 'up') player.vy = -880;
+        else if (d === 'down') player.vy = 760;
+        else if (d === 'left') { player.vx = -720; player.vy = -340; boostTimer = 0.25; boostDir = -1; }
+        else if (d === 'right') { player.vx = 720; player.vy = -340; boostTimer = 0.25; boostDir = 1; }
+        player.onGround = false;
+        player.sx = 0.72;
+        player.sy = 1.32;
+        aeroCharges = AERO_MAX;
+        gravReady = true;
+        window.soundEngine.bounce();
+        spawnParticles(b.x + b.w / 2, b.y + b.h / 2, '#84cc16', 14, 180);
+      }
+    }
+    for (const sp of level.boosts || []) {
+      if (rectsOverlap(player, sp)) {
+        boostDir = sp.dir === 'left' ? -1 : 1;
+        boostTimer = 0.45;
+        player.facing = boostDir;
+        window.soundEngine.boost();
+        spawnParticles(sp.x + sp.w / 2, sp.y + sp.h / 2, '#38bdf8', 10, 160);
+      }
+    }
+    if (teleportCd <= 0 && level.teleporters && level.teleporters.length >= 2) {
+      for (const tp of level.teleporters) {
+        const tBox = { x: tp.x - 16, y: tp.y - 22, w: 32, h: 44 };
+        if (rectsOverlap(player, tBox)) {
+          const partner = level.teleporters.find((other) => other !== tp && other.pairId === tp.pairId)
+            || level.teleporters.find((other) => other !== tp);
+          if (partner) {
+            spawnParticles(tp.x, tp.y, '#c084fc', 16, 180);
+            player.x = partner.x - player.w / 2;
+            player.y = partner.y - player.h / 2;
+            player.vy *= 0.4;
+            teleportCd = 0.55;
+            window.soundEngine.teleport();
+            spawnParticles(partner.x, partner.y, '#22d3ee', 18, 200);
+            break;
+          }
+        }
+      }
+    }
 
     // Checkpoints activation
     for (const cp of level.checkpoints || []) {
@@ -1341,6 +1423,15 @@
         ctx.lineTo(p.x + p.w - 4, p.y + p.h * 0.4);
         ctx.lineTo(p.x + 6, p.y + p.h * 0.75);
         ctx.stroke();
+      } else if (p.type === 'crumble') {
+        const st = crumbleState.get(p);
+        if (st && st.phase === 'broken') return;
+        const jx = st && st.phase === 'shaking' ? (Math.random() - 0.5) * 4 : 0;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
+        ctx.fillRect(p.x + jx, p.y, p.w, p.h);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x + jx + 1, p.y + 1, p.w - 2, p.h - 2);
       } else {
         const col = p.type === 'cyan' ? '#22d3ee' : '#f472b6';
         if (solid) {
@@ -1432,24 +1523,86 @@
       ctx.restore();
     }
 
-    // Hazards (Spikes)
+    // Bounce Pads, Speed Boosts, Teleporters
+    for (const b of level.bounces || []) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(132, 204, 22, 0.35)';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#a3e635';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = '#ecfccb';
+      ctx.font = '900 12px sans-serif';
+      ctx.textAlign = 'center';
+      const arr = b.dir === 'down' ? '▼' : b.dir === 'left' ? '◀' : b.dir === 'right' ? '▶' : '▲';
+      ctx.fillText(arr, b.x + b.w / 2, b.y + b.h / 2 + 4);
+      ctx.restore();
+    }
+    for (const sp of level.boosts || []) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.fillRect(sp.x, sp.y, sp.w, sp.h);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sp.x, sp.y, sp.w, sp.h);
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '900 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(sp.dir === 'left' ? '≪≪' : '≫≫', sp.x + sp.w / 2, sp.y + sp.h / 2 + 4);
+      ctx.restore();
+    }
+    for (const tp of level.teleporters || []) {
+      ctx.save();
+      ctx.translate(tp.x, tp.y);
+      ctx.rotate(animClock * 2.2);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(192, 132, 252, 0.22)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Hazards (4-way Spikes: up, down, left, right)
     ctx.fillStyle = '#ef4444';
     for (const h of level.hazards || []) {
-      const count = Math.max(1, Math.floor(h.w / 14));
-      const sw = h.w / count;
-      for (let i = 0; i < count; i++) {
-        ctx.beginPath();
-        if (h.dir === 'up') {
-          ctx.moveTo(h.x + i * sw, h.y + h.h);
-          ctx.lineTo(h.x + i * sw + sw * 0.5, h.y);
-          ctx.lineTo(h.x + (i + 1) * sw, h.y + h.h);
-        } else {
-          ctx.moveTo(h.x + i * sw, h.y);
-          ctx.lineTo(h.x + i * sw + sw * 0.5, h.y + h.h);
-          ctx.lineTo(h.x + (i + 1) * sw, h.y);
+      const d = h.dir || 'up';
+      if (d === 'left' || d === 'right') {
+        const count = Math.max(1, Math.floor(h.h / 14));
+        const sh = h.h / count;
+        for (let i = 0; i < count; i++) {
+          ctx.beginPath();
+          if (d === 'left') {
+            ctx.moveTo(h.x + h.w, h.y + i * sh);
+            ctx.lineTo(h.x, h.y + i * sh + sh * 0.5);
+            ctx.lineTo(h.x + h.w, h.y + (i + 1) * sh);
+          } else {
+            ctx.moveTo(h.x, h.y + i * sh);
+            ctx.lineTo(h.x + h.w, h.y + i * sh + sh * 0.5);
+            ctx.lineTo(h.x, h.y + (i + 1) * sh);
+          }
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.closePath();
-        ctx.fill();
+      } else {
+        const count = Math.max(1, Math.floor(h.w / 14));
+        const sw = h.w / count;
+        for (let i = 0; i < count; i++) {
+          ctx.beginPath();
+          if (d === 'up') {
+            ctx.moveTo(h.x + i * sw, h.y + h.h);
+            ctx.lineTo(h.x + i * sw + sw * 0.5, h.y);
+            ctx.lineTo(h.x + (i + 1) * sw, h.y + h.h);
+          } else {
+            ctx.moveTo(h.x + i * sw, h.y);
+            ctx.lineTo(h.x + i * sw + sw * 0.5, h.y + h.h);
+            ctx.lineTo(h.x + (i + 1) * sw, h.y);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
       }
     }
 
@@ -1716,12 +1869,25 @@
       if (!e.repeat) triggerJump();
       e.preventDefault();
     }
-    if (matchesAction(code, 'ability1') && !e.repeat) triggerAbility(0);
-    if (matchesAction(code, 'ability2') && !e.repeat) triggerAbility(1);
-    if (matchesAction(code, 'ability3') && !e.repeat) triggerAbility(2);
-    if (code.startsWith('Digit') && !e.repeat) {
-      const n = parseInt(code.slice(5), 10);
-      if (n >= 1 && n <= 9) triggerAbility(n - 1);
+    // Check per-level custom keybinds first in custom levels!
+    let customHandled = false;
+    if (isCustomMode && level && level.customKeyMap && !e.repeat) {
+      const activeList = getActiveAbilities();
+      for (const ab of activeList) {
+        if (level.customKeyMap[ab.key] === code) {
+          triggerAbilityByKey(ab.key);
+          customHandled = true;
+        }
+      }
+    }
+    if (!customHandled) {
+      if (matchesAction(code, 'ability1') && !e.repeat) triggerAbility(0);
+      if (matchesAction(code, 'ability2') && !e.repeat) triggerAbility(1);
+      if (matchesAction(code, 'ability3') && !e.repeat) triggerAbility(2);
+      if (code.startsWith('Digit') && !e.repeat) {
+        const n = parseInt(code.slice(5), 10);
+        if (n >= 1 && n <= 9) triggerAbility(n - 1);
+      }
     }
     if (matchesAction(code, 'restart') && !e.repeat && gameState === 'playing') {
       loadLevel(currentLevelIdx, false, false, customLevelData);
@@ -2016,7 +2182,8 @@
     },
     getLogicalSize() {
       return { w: LOGICAL_W, h: LOGICAL_H };
-    }
+    },
+    formatKeyCode
   };
   btnPauseLevels.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openLevelsModal('pause'); });
   btnPauseSettings.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openSettingsModal('pause'); });
