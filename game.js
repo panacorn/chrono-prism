@@ -25,12 +25,25 @@
   const storyBannerTitle = document.getElementById('storyBannerTitle');
   const storyBannerText = document.getElementById('storyBannerText');
   const pauseLevelInfo = document.getElementById('pauseLevelInfo');
+  const touchAbilitiesEl = document.getElementById('touchAbilities');
+  const cheatBar = document.getElementById('cheatBar');
+  const btnCheatGod = document.getElementById('btnCheatGod');
+  const btnCheatNoclip = document.getElementById('btnCheatNoclip');
+  const btnCheatInf = document.getElementById('btnCheatInf');
+  const btnBackToEditor = document.getElementById('btnBackToEditor');
 
-  const abilEls = [
-    { pill: document.getElementById('indAbil1'), cap: document.getElementById('keyCap1'), lbl: document.getElementById('abilLabel1'), tBtn: document.getElementById('tBtnAbil1'), tIcon: document.getElementById('tIcon1'), tSub: document.getElementById('tSub1') },
-    { pill: document.getElementById('indAbil2'), cap: document.getElementById('keyCap2'), lbl: document.getElementById('abilLabel2'), tBtn: document.getElementById('tBtnAbil2'), tIcon: document.getElementById('tIcon2'), tSub: document.getElementById('tSub2') },
-    { pill: document.getElementById('indAbil3'), cap: document.getElementById('keyCap3'), lbl: document.getElementById('abilLabel3'), tBtn: document.getElementById('tBtnAbil3'), tIcon: document.getElementById('tIcon3'), tSub: document.getElementById('tSub3') }
+  const ALL_ABILITIES = [
+    { key: 'phase',  label: 'ФАЗА',    icon: '◈', colorClass: 'abil-cyan' },
+    { key: 'anchor', label: 'ЯКОРЬ',   icon: '⚓', colorClass: 'abil-gold' },
+    { key: 'grav',   label: 'ГРАВ',    icon: '⇅', colorClass: 'abil-violet' },
+    { key: 'dash',   label: 'РЫВОК',   icon: '⚡', colorClass: 'abil-emerald' },
+    { key: 'stasis', label: 'СТАЗИС',  icon: '❄', colorClass: 'abil-amber' },
+    { key: 'swap',   label: 'СВАП',    icon: '⇄', colorClass: 'abil-teal' },
+    { key: 'aero',   label: 'СТУПЕНЬ', icon: '▬', colorClass: 'abil-sky' },
+    { key: 'hook',   label: 'ГАРПУН',  icon: '⌖', colorClass: 'abil-gold' },
+    { key: 'shield', label: 'ЩИТ',     icon: '⛨', colorClass: 'abil-rose' }
   ];
+  window.ALL_ABILITIES = ALL_ABILITIES;
 
   // Buttons & Settings controls
   const btnPlay = document.getElementById('btnPlay');
@@ -163,9 +176,13 @@
   }
 
   let currentLevelIdx = 0;
+  let customLevelData = null;
+  let isCustomMode = false;
+  let fromEditorTest = false;
+  let cheats = { godMode: false, noclip: false, infCooldowns: false };
   let level = null;
   let locMeta = null;
-  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory'
+  let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'victory' | 'editor'
   let totalRunTime = 0;
   let totalDeaths = 0;
   let levelTime = 0;
@@ -177,7 +194,7 @@
   let trail = []; // [{ x, y, w, h, life, color }]
 
   const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window);
-  const keys = { left: false, right: false };
+  const keys = { left: false, right: false, up: false, down: false };
   const touchState = { left: false, right: false };
   let jumpBufferTimer = 0;
 
@@ -276,10 +293,19 @@
     }
   }
 
-  function loadLevel(idx, resetTotal = false, keepCheckpoint = false) {
-    currentLevelIdx = idx;
-    level = window.GAME_LEVELS[idx];
-    locMeta = window.LOCATIONS.find((l) => l.id === level.location);
+  function loadLevel(idx, resetTotal = false, keepCheckpoint = false, customObj = null) {
+    if (customObj) {
+      customLevelData = customObj;
+      isCustomMode = true;
+      level = customObj;
+      locMeta = window.LOCATIONS[0];
+    } else {
+      isCustomMode = false;
+      customLevelData = null;
+      currentLevelIdx = idx;
+      level = window.GAME_LEVELS[idx];
+      locMeta = window.LOCATIONS.find((l) => l.id === level.location);
+    }
     if (resetTotal) {
       totalRunTime = 0;
       totalDeaths = 0;
@@ -291,7 +317,7 @@
       activeCheckpoint = null;
       brokenWalls = new Set();
       latchedGates = new Set();
-      shards = level.shards.map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
+      shards = (level.shards || []).map((s) => ({ x: s.x, y: s.y, collected: false, bob: Math.random() * 6 }));
     }
 
     const sp = (keepCheckpoint && activeCheckpoint) ? activeCheckpoint : level.spawn;
@@ -346,8 +372,8 @@
     camera.x = Math.max(0, Math.min(level.width - LOGICAL_W, player.x - LOGICAL_W * 0.4));
     camera.y = Math.max(0, Math.min(level.height - LOGICAL_H, player.y - LOGICAL_H * 0.5));
 
-    // Show Story Chapter Banner once per location entry
-    if (!keepCheckpoint && lastStoryLoc !== level.location && locMeta) {
+    // Show Story Chapter Banner once per location entry (campaign only)
+    if (!isCustomMode && !keepCheckpoint && lastStoryLoc !== level.location && locMeta) {
       lastStoryLoc = level.location;
       storyBannerTitle.textContent = `СЕКТОР ${locMeta.id} · ${locMeta.name}`;
       storyBannerText.textContent = locMeta.story || locMeta.subtitle;
@@ -357,76 +383,147 @@
       storyTimer = 15.0;
     }
 
+    if (cheatBar) cheatBar.classList.toggle('hidden', !isCustomMode);
+    updateCheatButtons();
     applyTouchSettings();
     updateHUD();
   }
 
+  function getActiveAbilities() {
+    if (!level) return [];
+    if (isCustomMode) {
+      const list = Array.isArray(level.customAbilities) ? level.customAbilities : [];
+      return list.map((k) => ALL_ABILITIES.find((a) => a.key === k)).filter(Boolean);
+    }
+    return locMeta.abilities.map((ab, i) => ({
+      ...ab,
+      unlocked: level.unlockedAbilities[i]
+    }));
+  }
+
+  function updateCheatButtons() {
+    if (!btnCheatGod) return;
+    btnCheatGod.classList.toggle('active', cheats.godMode);
+    btnCheatGod.textContent = `GOD: ${cheats.godMode ? 'ВКЛ' : 'ВЫКЛ'}`;
+    btnCheatNoclip.classList.toggle('active', cheats.noclip);
+    btnCheatNoclip.textContent = `NOCLIP: ${cheats.noclip ? 'ВКЛ' : 'ВЫКЛ'}`;
+    btnCheatInf.classList.toggle('active', cheats.infCooldowns);
+    btnCheatInf.textContent = `∞ КД: ${cheats.infCooldowns ? 'ВКЛ' : 'ВЫКЛ'}`;
+    if (btnBackToEditor) btnBackToEditor.classList.toggle('hidden', !fromEditorTest);
+  }
+
+  let renderedAbilitySig = '';
+
+  function formatAbilityStatus(ab) {
+    if (ab.unlocked === false) return { text: `${ab.label}: ЗАКРЫТО`, cls: 'ability-pill ability-locked' };
+    let cls = `ability-pill ${ab.colorClass}`;
+    let text = ab.label;
+    switch (ab.key) {
+      case 'phase':
+        cls = `ability-pill ${phase === 'cyan' ? 'abil-cyan' : 'abil-magenta'}`;
+        text = `ФАЗА: ${phase === 'cyan' ? 'ЦИАН' : 'МАДЖЕНТА'}`;
+        break;
+      case 'anchor':
+        text = anchor ? `ВОЗВРАТ (${anchor.timer.toFixed(1)}с)` : 'ЯКОРЬ: ГОТОВ';
+        if (anchor) cls += ' ability-active';
+        break;
+      case 'grav':
+        text = `ГРАВ: ${gravDir === 1 ? '↓' : '↑'}`;
+        break;
+      case 'dash':
+        text = dashTimer > 0 ? 'РЫВОК!' : dashCd > 0 ? `РЫВОК (${dashCd.toFixed(1)}с)` : 'РЫВОК: ГОТОВ';
+        if (dashTimer > 0) cls += ' ability-active';
+        break;
+      case 'stasis':
+        text = stasisTimer > 0 ? `СТАЗИС (${stasisTimer.toFixed(1)}с)` : stasisCd > 0 ? `КД (${stasisCd.toFixed(1)}с)` : 'СТАЗИС: ГОТОВ';
+        if (stasisTimer > 0) cls += ' ability-active';
+        break;
+      case 'swap':
+        text = !swapCube ? 'КУБ: ГОТОВ' : swapCube.state === 'world' ? 'КУБ: ОБМЕН!' : 'КУБ: ВЕРНУТЬ';
+        if (swapCube) cls += ' ability-active';
+        break;
+      case 'aero':
+        text = isInsideNoAero() ? 'ЗАБЛОКИРОВАНО!' : `СТУПЕНЬ (${aeroCharges}/${AERO_MAX})`;
+        if (isInsideNoAero()) cls = 'ability-pill ability-locked';
+        break;
+      case 'hook': {
+        const near = findNearestGrapple();
+        text = hookState ? 'ПРИТЯЖЕНИЕ!' : near ? 'ГАРПУН: ЦЕЛЬ!' : 'ГАРПУН: НЕТ ЦЕЛИ';
+        if (hookState || near) cls += ' ability-active';
+        break;
+      }
+      case 'shield':
+        text = shieldTimer > 0 ? `ЩИТ (${shieldTimer.toFixed(1)}с)` : shieldCd > 0 ? `КД (${shieldCd.toFixed(1)}с)` : 'ЩИТ: ГОТОВ';
+        if (shieldTimer > 0) cls += ' ability-active';
+        break;
+    }
+    return { text, cls };
+  }
+
+  function rebuildDynamicAbilityUI(activeList) {
+    const keyActions = ['ability1', 'ability2', 'ability3'];
+    abilityBar.innerHTML = '';
+    touchAbilitiesEl.innerHTML = '';
+
+    activeList.forEach((ab, i) => {
+      const keyTxt = i < 3 && activeList.length <= 3
+        ? formatKeyCode(bindings[keyActions[i]][0])
+        : String(i + 1);
+
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = `ability-pill ${ab.colorClass}`;
+      pill.style.pointerEvents = 'auto';
+      pill.style.cursor = 'pointer';
+      pill.dataset.abilSlot = String(i);
+      pill.innerHTML = `<span class="key-cap">${keyTxt}</span><span class="ability-label">${ab.label}</span>`;
+      pill.addEventListener('click', () => triggerAbility(i));
+      abilityBar.appendChild(pill);
+
+      const tBtn = document.createElement('button');
+      tBtn.className = `t-btn t-abil ${ab.colorClass}`;
+      tBtn.dataset.action = `abil_${i}`;
+      tBtn.dataset.abilSlot = String(i);
+      tBtn.style.opacity = ab.unlocked === false ? '0.28' : '1';
+      tBtn.innerHTML = `<span class="t-icon">${ab.icon}</span><span class="t-sub">${ab.label}</span>`;
+      touchAbilitiesEl.appendChild(tBtn);
+    });
+  }
+
   function updateHUD() {
     if (!level || !locMeta) return;
-    locBadge.textContent = `ЛОК ${locMeta.id}/3`;
-    locBadge.style.color = locMeta.palette.accent;
-    levelBadge.textContent = `УР ${level.id}/${window.GAME_LEVELS.length}`;
-    levelNameEl.textContent = level.name;
+    if (isCustomMode) {
+      locBadge.textContent = fromEditorTest ? 'ТЕСТ' : 'КАСТОМ';
+      locBadge.style.color = '#a78bfa';
+      levelBadge.textContent = level.shareId ? `ID: ${level.shareId.slice(0, 8)}` : 'РЕДАКТОР';
+      levelNameEl.textContent = level.name || 'Свой уровень';
+    } else {
+      locBadge.textContent = `ЛОК ${locMeta.id}/3`;
+      locBadge.style.color = locMeta.palette.accent;
+      levelBadge.textContent = `УР ${level.id}/${window.GAME_LEVELS.length}`;
+      levelNameEl.textContent = level.name;
+    }
+
     const got = shards.filter((s) => s.collected).length;
     shardCounter.textContent = `◆ ${got}/${shards.length}`;
     if (deathCounter) deathCounter.textContent = `✕ ${totalDeaths}`;
     timerDisplay.textContent = formatTime(totalRunTime);
 
-    const keyActions = ['ability1', 'ability2', 'ability3'];
-    locMeta.abilities.forEach((ab, i) => {
-      const ui = abilEls[i];
-      const unlocked = level.unlockedAbilities[i];
-      const primaryKey = formatKeyCode(bindings[keyActions[i]][0]);
-      ui.cap.textContent = primaryKey;
-      ui.tIcon.textContent = ab.icon;
-      ui.tSub.textContent = ab.label;
+    const activeList = getActiveAbilities();
+    const sig = activeList.map((a) => `${a.key}:${a.unlocked !== false}`).join(',') + '|' + bindings.ability1[0] + bindings.ability2[0] + bindings.ability3[0];
+    if (sig !== renderedAbilitySig) {
+      renderedAbilitySig = sig;
+      rebuildDynamicAbilityUI(activeList);
+    }
 
-      let statusText = ab.label;
-      let cls = `ability-pill ${ab.colorClass}`;
-      let tOpacity = unlocked ? '1' : '0.28';
+    abilityBar.classList.toggle('hidden', gameState !== 'playing' || activeList.length === 0);
 
-      if (!unlocked) {
-        cls = 'ability-pill ability-locked';
-        statusText = `${ab.label}: ЗАКРЫТО`;
-      } else if (level.location === 1) {
-        if (i === 0) {
-          cls = `ability-pill ${phase === 'cyan' ? 'abil-cyan' : 'abil-magenta'}`;
-          statusText = `ФАЗА: ${phase === 'cyan' ? 'ЦИАН' : 'МАДЖЕНТА'}`;
-        } else if (i === 1) {
-          statusText = anchor ? `ВОЗВРАТ (${anchor.timer.toFixed(1)}с)` : 'ЯКОРЬ: ГОТОВ';
-          if (anchor) cls += ' ability-active';
-        } else {
-          statusText = `ГРАВИТАЦИЯ: ${gravDir === 1 ? '↓' : '↑'}`;
-        }
-      } else if (level.location === 2) {
-        if (i === 0) {
-          statusText = dashTimer > 0 ? 'РЫВОК!' : dashCd > 0 ? `РЫВОК (${dashCd.toFixed(1)}с)` : 'РЫВОК: ГОТОВ';
-          if (dashTimer > 0) cls += ' ability-active';
-        } else if (i === 1) {
-          statusText = stasisTimer > 0 ? `СТАЗИС (${stasisTimer.toFixed(1)}с)` : stasisCd > 0 ? `КД (${stasisCd.toFixed(1)}с)` : 'СТАЗИС: ГОТОВ';
-          if (stasisTimer > 0) cls += ' ability-active';
-        } else {
-          statusText = !swapCube ? 'КУБ: ГОТОВ' : swapCube.state === 'world' ? 'КУБ: ОБМЕН!' : 'КУБ: ВЕРНУТЬ';
-          if (swapCube) cls += ' ability-active';
-        }
-      } else if (level.location === 3) {
-        if (i === 0) {
-          statusText = isInsideNoAero() ? 'ЗАБЛОКИРОВАНО!' : `СТУПЕНЬ (${aeroCharges}/${AERO_MAX})`;
-          if (isInsideNoAero()) cls = 'ability-pill ability-locked';
-        } else if (i === 1) {
-          const near = findNearestGrapple();
-          statusText = hookState ? 'ПРИТЯЖЕНИЕ!' : near ? 'ГАРПУН: ЦЕЛЬ!' : 'ГАРПУН: НЕТ ЦЕЛИ';
-          if (hookState || near) cls += ' ability-active';
-        } else {
-          statusText = shieldTimer > 0 ? `ЩИТ (${shieldTimer.toFixed(1)}с)` : shieldCd > 0 ? `КД (${shieldCd.toFixed(1)}с)` : 'ЩИТ: ГОТОВ';
-          if (shieldTimer > 0) cls += ' ability-active';
-        }
-      }
-
-      ui.pill.className = cls;
-      ui.lbl.textContent = statusText;
-      ui.tBtn.className = `t-btn t-abil ${ab.colorClass}`;
-      ui.tBtn.style.opacity = tOpacity;
+    const pills = abilityBar.querySelectorAll('.ability-pill');
+    activeList.forEach((ab, i) => {
+      if (!pills[i]) return;
+      const st = formatAbilityStatus(ab);
+      pills[i].className = st.cls;
+      pills[i].querySelector('.ability-label').textContent = st.text;
     });
   }
 
@@ -474,148 +571,143 @@
 
   function triggerAbility(slot) {
     if (gameState !== 'playing' || player.dead || !level) return;
-    if (!level.unlockedAbilities[slot]) return;
+    const activeList = getActiveAbilities();
+    const ab = activeList[slot];
+    if (!ab || ab.unlocked === false) return;
+    triggerAbilityByKey(ab.key);
+  }
 
+  function triggerAbilityByKey(key) {
     const px = player.x + player.w / 2;
     const py = player.y + player.h / 2;
 
-    if (level.location === 1) {
-      if (slot === 0) {
-        phase = phase === 'cyan' ? 'magenta' : 'cyan';
-        window.soundEngine.phase(phase === 'cyan');
-        spawnParticles(px, py, phase === 'cyan' ? '#22d3ee' : '#f472b6', 16, 200);
-      } else if (slot === 1) {
-        if (!anchor) {
-          anchor = { x: player.x, y: player.y, w: player.w, h: player.h, timer: ANCHOR_MAX_TIME };
-          window.soundEngine.anchorDrop();
-          spawnParticles(px, py, '#fbbf24', 18, 170);
-        } else {
-          spawnParticles(px, py, '#fbbf24', 16, 200);
-          player.x = anchor.x;
-          player.y = anchor.y;
-          player.vx = 0;
-          player.vy = 0;
-          anchor = null;
-          gravReady = true;
-          window.soundEngine.anchorRecall();
-          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fef08a', 20, 220);
-        }
-      } else if (slot === 2) {
-        if (!gravReady && !player.onGround) return;
-        gravDir *= -1;
-        gravReady = false;
-        player.onGround = false;
-        player.vy = Math.max(-200, Math.min(200, player.vy * 0.25));
-        window.soundEngine.gravFlip(gravDir === -1);
-        spawnParticles(px, py, '#a78bfa', 16, 190);
-      }
-    } else if (level.location === 2) {
-      if (slot === 0) {
-        // DASH
-        if (dashCd > 0 || dashTimer > 0) return;
-        dashTimer = DASH_DURATION;
-        dashCd = DASH_COOLDOWN;
+    if (key === 'phase') {
+      phase = phase === 'cyan' ? 'magenta' : 'cyan';
+      window.soundEngine.phase(phase === 'cyan');
+      spawnParticles(px, py, phase === 'cyan' ? '#22d3ee' : '#f472b6', 16, 200);
+    } else if (key === 'anchor') {
+      if (!anchor) {
+        anchor = { x: player.x, y: player.y, w: player.w, h: player.h, timer: ANCHOR_MAX_TIME };
+        window.soundEngine.anchorDrop();
+        spawnParticles(px, py, '#fbbf24', 18, 170);
+      } else {
+        spawnParticles(px, py, '#fbbf24', 16, 200);
+        player.x = anchor.x;
+        player.y = anchor.y;
+        player.vx = 0;
         player.vy = 0;
-        window.soundEngine.dash();
-        spawnParticles(px, py, '#10b981', 18, 220);
-      } else if (slot === 1) {
-        // STASIS
-        if (stasisTimer > 0 || stasisCd > 0) return;
-        stasisTimer = STASIS_DURATION;
-        window.soundEngine.stasis();
-        spawnParticles(px, py, '#f59e0b', 22, 240);
-      } else if (slot === 2) {
-        // SWAP CUBE
-        if (!swapCube) {
-          swapCube = {
-            x: player.x + player.facing * 18,
-            y: player.y - 4,
-            w: 28,
-            h: 28,
-            vx: player.facing * 320,
-            vy: -560,
-            state: 'world'
-          };
-          window.soundEngine.swap();
-          spawnParticles(px, py, '#2dd4bf', 14, 160);
-        } else if (swapCube.state === 'world') {
-          const oldPx = player.x;
-          const oldPy = player.y;
-          player.x = swapCube.x;
-          player.y = Math.max(34, swapCube.y - 6);
-          player.vx = 0;
-          player.vy = 0;
-          swapCube.x = oldPx;
-          swapCube.y = oldPy;
-          swapCube.vx = 0;
-          swapCube.vy = 0;
-          swapCube.state = 'swapped';
-          window.soundEngine.swap();
-          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#2dd4bf', 20, 220);
-          spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 150);
-        } else {
-          // Recall cube back to ready
-          spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 140);
-          swapCube = null;
-          window.soundEngine.anchorDrop();
-        }
+        anchor = null;
+        gravReady = true;
+        window.soundEngine.anchorRecall();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fef08a', 20, 220);
       }
-    } else if (level.location === 3) {
-      if (slot === 0) {
-        // AERO-STEP (limited charges per real ground touch + blocked in noAeroZones)
-        if (isInsideNoAero()) {
-          spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
-          return;
-        }
+    } else if (key === 'grav') {
+      if (!gravReady && !player.onGround && !(isCustomMode && cheats.infCooldowns)) return;
+      gravDir *= -1;
+      gravReady = false;
+      player.onGround = false;
+      player.vy = Math.max(-200, Math.min(200, player.vy * 0.25));
+      window.soundEngine.gravFlip(gravDir === -1);
+      spawnParticles(px, py, '#a78bfa', 16, 190);
+    } else if (key === 'dash') {
+      if (!(isCustomMode && cheats.infCooldowns) && (dashCd > 0 || dashTimer > 0)) return;
+      dashTimer = DASH_DURATION;
+      dashCd = (isCustomMode && cheats.infCooldowns) ? 0 : DASH_COOLDOWN;
+      player.vy = 0;
+      window.soundEngine.dash();
+      spawnParticles(px, py, '#10b981', 18, 220);
+    } else if (key === 'stasis') {
+      if (!(isCustomMode && cheats.infCooldowns) && (stasisTimer > 0 || stasisCd > 0)) return;
+      stasisTimer = STASIS_DURATION;
+      window.soundEngine.stasis();
+      spawnParticles(px, py, '#f59e0b', 22, 240);
+    } else if (key === 'swap') {
+      if (!swapCube) {
+        swapCube = {
+          x: player.x + player.facing * 18,
+          y: player.y - 4,
+          w: 28,
+          h: 28,
+          vx: player.facing * 320,
+          vy: -560,
+          state: 'world'
+        };
+        window.soundEngine.swap();
+        spawnParticles(px, py, '#2dd4bf', 14, 160);
+      } else if (swapCube.state === 'world') {
+        const oldPx = player.x;
+        const oldPy = player.y;
+        player.x = swapCube.x;
+        player.y = Math.max(34, swapCube.y - 6);
+        player.vx = 0;
+        player.vy = 0;
+        swapCube.x = oldPx;
+        swapCube.y = oldPy;
+        swapCube.vx = 0;
+        swapCube.vy = 0;
+        swapCube.state = 'swapped';
+        window.soundEngine.swap();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#2dd4bf', 20, 220);
+        spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 150);
+      } else {
+        spawnParticles(swapCube.x + 14, swapCube.y + 14, '#2dd4bf', 14, 140);
+        swapCube = null;
+        window.soundEngine.anchorDrop();
+      }
+    } else if (key === 'aero') {
+      if (isInsideNoAero()) {
+        spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
+        return;
+      }
+      if (!(isCustomMode && cheats.infCooldowns)) {
         if (aeroCharges <= 0) return;
         aeroCharges -= 1;
-        if (aeroPlats.length >= AERO_MAX) aeroPlats.shift();
-        const plat = {
-          x: player.x + player.w / 2 - 48,
-          y: player.y + player.h,
-          w: 96,
-          h: 16,
-          timer: AERO_DURATION,
-          isAero: true
-        };
-        if (level.noAeroZones && level.noAeroZones.some((z) => rectsOverlap(plat, z))) {
-          aeroCharges += 1;
-          spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
-          return;
-        }
-        aeroPlats.push(plat);
-        if (player.vy >= 0) {
-          player.vy = 0;
-          player.onGround = true;
-          player.standingOn = plat;
-          player.coyote = COYOTE_TIME;
-        }
-        window.soundEngine.aero();
-        spawnParticles(plat.x + 48, plat.y + 8, '#38bdf8', 14, 150);
-      } else if (slot === 1) {
-        // MAGNETIC GRAPPLE HOOK
-        if (hookState) {
-          hookState = null;
-          return;
-        }
-        const gp = findNearestGrapple();
-        if (gp) {
-          hookState = { tx: gp.x, ty: gp.y, gp };
-          window.soundEngine.hook();
-          spawnParticles(gp.x, gp.y, '#fbbf24', 14, 160);
-        }
-      } else if (slot === 2) {
-        // PRISM SHIELD
-        if (shieldTimer > 0 || shieldCd > 0) return;
-        shieldTimer = SHIELD_DURATION;
-        window.soundEngine.shield();
-        spawnParticles(px, py, '#fb7185', 20, 200);
       }
+      if (aeroPlats.length >= AERO_MAX) aeroPlats.shift();
+      const plat = {
+        x: player.x + player.w / 2 - 48,
+        y: player.y + player.h,
+        w: 96,
+        h: 16,
+        timer: AERO_DURATION,
+        isAero: true
+      };
+      if (level.noAeroZones && level.noAeroZones.some((z) => rectsOverlap(plat, z))) {
+        if (!(isCustomMode && cheats.infCooldowns)) aeroCharges += 1;
+        spawnParticles(px, player.y + player.h, '#ef4444', 10, 120);
+        return;
+      }
+      aeroPlats.push(plat);
+      if (player.vy >= 0) {
+        player.vy = 0;
+        player.onGround = true;
+        player.standingOn = plat;
+        player.coyote = COYOTE_TIME;
+      }
+      window.soundEngine.aero();
+      spawnParticles(plat.x + 48, plat.y + 8, '#38bdf8', 14, 150);
+    } else if (key === 'hook') {
+      if (hookState) {
+        hookState = null;
+        return;
+      }
+      const gp = findNearestGrapple();
+      if (gp) {
+        hookState = { tx: gp.x, ty: gp.y, gp };
+        window.soundEngine.hook();
+        spawnParticles(gp.x, gp.y, '#fbbf24', 14, 160);
+      }
+    } else if (key === 'shield') {
+      if (!(isCustomMode && cheats.infCooldowns) && (shieldTimer > 0 || shieldCd > 0)) return;
+      shieldTimer = SHIELD_DURATION;
+      window.soundEngine.shield();
+      spawnParticles(px, py, '#fb7185', 20, 200);
     }
     updateHUD();
   }
 
   function killPlayer() {
+    if (isCustomMode && cheats.godMode) return;
     if (player.dead) return;
     player.dead = true;
     player.deathTimer = 0.45;
@@ -633,7 +725,7 @@
   function isPlatformSolid(p) {
     if (p.type === 'solid') return true;
     if (p.type === 'fragile') return !brokenWalls.has(p);
-    if (level.location === 1) return p.type === phase;
+    if (level.location === 1 || isCustomMode) return p.type === phase;
     return true;
   }
 
@@ -705,7 +797,26 @@
   }
 
   function update(dt) {
+    if (gameState === 'editor' && level) {
+      animClock += dt;
+      let ex = 0, ey = 0;
+      if (keys.left) ex -= 1;
+      if (keys.right) ex += 1;
+      if (keys.up) ey -= 1;
+      if (keys.down) ey += 1;
+      camera.x = Math.max(-120, Math.min(level.width - LOGICAL_W + 120, camera.x + ex * 460 * dt));
+      camera.y = Math.max(-120, Math.min(level.height - LOGICAL_H + 120, camera.y + ey * 460 * dt));
+      return;
+    }
     if (gameState !== 'playing' || !level) return;
+
+    if (isCustomMode && cheats.infCooldowns) {
+      dashCd = 0;
+      stasisCd = 0;
+      shieldCd = 0;
+      aeroCharges = AERO_MAX;
+      gravReady = true;
+    }
 
     totalRunTime += dt;
     levelTime += dt;
@@ -783,7 +894,7 @@
 
     if (player.dead) {
       player.deathTimer -= dt;
-      if (player.deathTimer <= 0) loadLevel(currentLevelIdx, false, Boolean(activeCheckpoint));
+      if (player.deathTimer <= 0) loadLevel(currentLevelIdx, false, Boolean(activeCheckpoint), customLevelData);
       return;
     }
 
@@ -864,7 +975,19 @@
 
     const solids = getActiveSolids(true);
 
-    // Carry player riding a moving platform BEFORE player movement (with wall collision!)
+    if (isCustomMode && cheats.noclip) {
+      // Noclip free flight through walls, ignoring gravity and hazards
+      let ny = 0;
+      if (keys.up) ny -= 1;
+      if (keys.down) ny += 1;
+      player.vx = dir * 420;
+      player.vy = ny * 420;
+      player.x = Math.max(0, Math.min(level.width - player.w, player.x + player.vx * dt));
+      player.y = Math.max(0, Math.min(level.height - player.h, player.y + player.vy * dt));
+      player.onGround = false;
+      player.standingOn = null;
+    } else {
+      // Carry player riding a moving platform BEFORE player movement (with wall collision!)
     if (player.standingOn && player.standingOn.moveX !== undefined && isPlatformSolid(player.standingOn)) {
       const mp = player.standingOn;
       if (mp.moveX !== 0) {
@@ -974,10 +1097,16 @@
         }
       }
     }
+    } // end !(noclip physics)
 
     if (player.y > level.height + 60 || player.y < -80) {
-      killPlayer();
-      return;
+      if (isCustomMode && cheats.godMode) {
+        player.y = Math.max(40, Math.min(level.height - 80, player.y));
+        player.vy = 0;
+      } else {
+        killPlayer();
+        return;
+      }
     }
 
     // Pressure Plates (Player OR Anchor OR Swap Cube)
@@ -991,43 +1120,44 @@
     }
     if (openGates.size > prevGates) window.soundEngine.plate();
 
-    // Hazards
-    for (const h of level.hazards || []) {
-      const hb = { x: h.x + 4, y: h.y + 4, w: h.w - 8, h: h.h - 8 };
-      if (rectsOverlap(player, hb)) {
-        killPlayer();
-        return;
-      }
-    }
-
-    // Lasers & Prism Shield Reflection
-    reflectedRays = [];
-    for (const l of level.lasers || []) {
-      if (isLaserActive(l) && rectsOverlap(player, l)) {
-        if (dashTimer > 0 || shieldTimer > 0) {
-          // Shield reflects beam to nearby receptors!
-          if (shieldTimer > 0 && level.receptors) {
-            const px = player.x + player.w / 2;
-            const py = player.y + player.h / 2;
-            for (const rec of level.receptors) {
-              const rx = rec.x + rec.w / 2;
-              const ry = rec.y + rec.h / 2;
-              if (Math.hypot(rx - px, ry - py) <= 170) {
-                reflectedRays.push({ x1: px, y1: py, x2: rx, y2: ry });
-                if (!latchedGates.has(rec.gateId)) {
-                  latchedGates.add(rec.gateId);
-                  window.soundEngine.receptor();
-                  spawnParticles(rx, ry, '#fbbf24', 22, 200);
-                }
-              }
-            }
-          }
-        } else {
+    if (!(isCustomMode && cheats.noclip)) {
+      // Hazards
+      for (const h of level.hazards || []) {
+        const hb = { x: h.x + 4, y: h.y + 4, w: h.w - 8, h: h.h - 8 };
+        if (rectsOverlap(player, hb)) {
           killPlayer();
           return;
         }
       }
-    }
+
+      // Lasers & Prism Shield Reflection
+      reflectedRays = [];
+      for (const l of level.lasers || []) {
+        if (isLaserActive(l) && rectsOverlap(player, l)) {
+          if (dashTimer > 0 || shieldTimer > 0 || (isCustomMode && cheats.godMode)) {
+            if (shieldTimer > 0 && level.receptors) {
+              const px = player.x + player.w / 2;
+              const py = player.y + player.h / 2;
+              for (const rec of level.receptors) {
+                const rx = rec.x + rec.w / 2;
+                const ry = rec.y + rec.h / 2;
+                if (Math.hypot(rx - px, ry - py) <= 170) {
+                  reflectedRays.push({ x1: px, y1: py, x2: rx, y2: ry });
+                  if (!latchedGates.has(rec.gateId)) {
+                    latchedGates.add(rec.gateId);
+                    window.soundEngine.receptor();
+                    spawnParticles(rx, ry, '#fbbf24', 22, 200);
+                  }
+                }
+              }
+            }
+          } else {
+            killPlayer();
+            return;
+          }
+        }
+      }
+    } // end !(noclip hazards/lasers)
 
     // Squash & stretch recovery + landing pop
     if (player.onGround && !player.wasOnGround) {
@@ -1065,6 +1195,18 @@
     const portalBox = { x: level.portal.x - 22, y: level.portal.y - 32, w: 44, h: 64 };
     if (allCollected && rectsOverlap(player, portalBox)) {
       window.soundEngine.win();
+      if (isCustomMode) {
+        if (fromEditorTest && window.CHRONO_EDITOR) {
+          window.CHRONO_EDITOR.onTestCleared(totalRunTime, totalDeaths);
+        } else {
+          gameState = 'victory';
+          applyTouchSettings();
+          finalTimeEl.textContent = formatTime(totalRunTime);
+          if (finalDeathsEl) finalDeathsEl.textContent = String(totalDeaths);
+          victoryOverlay.classList.remove('hidden');
+        }
+        return;
+      }
       const prevBest = bestTimes[level.id];
       if (!prevBest || levelTime < prevBest) bestTimes[level.id] = Math.round(levelTime);
 
@@ -1516,6 +1658,10 @@
     }
     ctx.globalAlpha = 1;
 
+    if (gameState === 'editor' && window.CHRONO_EDITOR) {
+      window.CHRONO_EDITOR.renderOverlay(ctx, camera, LOGICAL_W, LOGICAL_H);
+    }
+
     ctx.restore();
   }
 
@@ -1532,6 +1678,9 @@
 
   // Keyboard Handling (with custom bindings & listening mode)
   window.addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
     window.soundEngine.unlock();
     const code = e.code;
 
@@ -1556,8 +1705,13 @@
       return;
     }
 
-    if (matchesAction(code, 'left')) keys.left = true;
-    if (matchesAction(code, 'right')) keys.right = true;
+    if (code === 'ArrowUp' || code === 'KeyW') keys.up = true;
+    if (code === 'ArrowDown' || code === 'KeyS') keys.down = true;
+    if (matchesAction(code, 'left') || code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
+    if (matchesAction(code, 'right') || code === 'KeyD' || code === 'ArrowRight') keys.right = true;
+
+    if (gameState === 'editor') return;
+
     if (matchesAction(code, 'jump')) {
       if (!e.repeat) triggerJump();
       e.preventDefault();
@@ -1565,15 +1719,21 @@
     if (matchesAction(code, 'ability1') && !e.repeat) triggerAbility(0);
     if (matchesAction(code, 'ability2') && !e.repeat) triggerAbility(1);
     if (matchesAction(code, 'ability3') && !e.repeat) triggerAbility(2);
+    if (code.startsWith('Digit') && !e.repeat) {
+      const n = parseInt(code.slice(5), 10);
+      if (n >= 1 && n <= 9) triggerAbility(n - 1);
+    }
     if (matchesAction(code, 'restart') && !e.repeat && gameState === 'playing') {
-      loadLevel(currentLevelIdx, false);
+      loadLevel(currentLevelIdx, false, false, customLevelData);
     }
   });
 
   window.addEventListener('keyup', (e) => {
     const code = e.code;
-    if (matchesAction(code, 'left')) keys.left = false;
-    if (matchesAction(code, 'right')) keys.right = false;
+    if (code === 'ArrowUp' || code === 'KeyW') keys.up = false;
+    if (code === 'ArrowDown' || code === 'KeyS') keys.down = false;
+    if (matchesAction(code, 'left') || code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+    if (matchesAction(code, 'right') || code === 'KeyD' || code === 'ArrowRight') keys.right = false;
   });
 
   // Multi-touch Controls
@@ -1583,10 +1743,14 @@
     if (action === 'left') touchState.left = pressed;
     else if (action === 'right') touchState.right = pressed;
     else if (pressed) {
-      if (action === 'jump') triggerJump();
-      else if (action === 'ability1') triggerAbility(0);
-      else if (action === 'ability2') triggerAbility(1);
-      else if (action === 'ability3') triggerAbility(2);
+      if (action === 'jump') {
+        if (isCustomMode && cheats.noclip) keys.up = true;
+        triggerJump();
+      } else if (action.startsWith('abil_')) {
+        triggerAbility(parseInt(action.slice(5), 10));
+      }
+    } else if (action === 'jump' && isCustomMode && cheats.noclip) {
+      keys.up = false;
     }
     const btn = touchControls.querySelector(`[data-action="${action}"]`);
     if (btn) btn.classList.toggle('pressed', pressed);
@@ -1626,10 +1790,7 @@
   window.addEventListener('mouseup', () => {
     setTouchAction('left', false);
     setTouchAction('right', false);
-    ['jump', 'ability1', 'ability2', 'ability3'].forEach((a) => {
-      const b = touchControls.querySelector(`[data-action="${a}"]`);
-      if (b) b.classList.remove('pressed');
-    });
+    touchControls.querySelectorAll('.t-btn').forEach((b) => b.classList.remove('pressed'));
   });
 
   // Navigation & Menus
@@ -1665,9 +1826,12 @@
 
   function returnToMainMenu() {
     gameState = 'menu';
+    isCustomMode = false;
+    fromEditorTest = false;
     pauseOverlay.classList.add('hidden');
     hud.classList.add('hidden');
     abilityBar.classList.add('hidden');
+    if (cheatBar) cheatBar.classList.add('hidden');
     storyBanner.classList.add('hidden');
     storyTimer = 0;
     applyTouchSettings();
@@ -1776,13 +1940,84 @@
   btnStartLevels.addEventListener('click', () => { startOverlay.classList.add('hidden'); openLevelsModal('start'); });
   btnStartSettings.addEventListener('click', () => { startOverlay.classList.add('hidden'); openSettingsModal('start'); });
 
-  btnRestart.addEventListener('click', () => { if (gameState === 'playing') loadLevel(currentLevelIdx, false); });
+  btnRestart.addEventListener('click', () => { if (gameState === 'playing') loadLevel(currentLevelIdx, false, false, customLevelData); });
   btnPause.addEventListener('click', pauseGame);
   btnSettingsHud.addEventListener('click', () => openSettingsModal('playing'));
   btnMute.addEventListener('click', () => { btnMute.textContent = window.soundEngine.toggleMute() ? '🔇' : '🔊'; });
 
   btnResume.addEventListener('click', resumeGame);
-  btnPauseRestart.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); gameState = 'playing'; loadLevel(currentLevelIdx, false); });
+  btnPauseRestart.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); gameState = 'playing'; loadLevel(currentLevelIdx, false, false, customLevelData); });
+
+  if (btnCheatGod) {
+    btnCheatGod.addEventListener('click', () => { cheats.godMode = !cheats.godMode; updateCheatButtons(); });
+    btnCheatNoclip.addEventListener('click', () => { cheats.noclip = !cheats.noclip; updateCheatButtons(); });
+    btnCheatInf.addEventListener('click', () => { cheats.infCooldowns = !cheats.infCooldowns; updateCheatButtons(); });
+    btnBackToEditor.addEventListener('click', () => {
+      if (window.CHRONO_EDITOR) window.CHRONO_EDITOR.enterEditor();
+    });
+  }
+
+  // Bridge for Level Editor module
+  window.CHRONO_ENGINE = {
+    enterEditorPreview(lvlObj) {
+      window.soundEngine.unlock();
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      levelsOverlay.classList.add('hidden');
+      settingsOverlay.classList.add('hidden');
+      victoryOverlay.classList.add('hidden');
+      hud.classList.add('hidden');
+      abilityBar.classList.add('hidden');
+      if (cheatBar) cheatBar.classList.add('hidden');
+      storyBanner.classList.add('hidden');
+      fromEditorTest = false;
+      gameState = 'editor';
+      loadLevel(0, true, false, lvlObj);
+      gameState = 'editor';
+      abilityBar.classList.add('hidden');
+      touchControls.classList.add('hidden');
+      if (cheatBar) cheatBar.classList.add('hidden');
+    },
+    playCustomLevel(lvlObj, fromEditor = false) {
+      window.soundEngine.unlock();
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      levelsOverlay.classList.add('hidden');
+      settingsOverlay.classList.add('hidden');
+      victoryOverlay.classList.add('hidden');
+      fromEditorTest = fromEditor;
+      hud.classList.remove('hidden');
+      gameState = 'playing';
+      loadLevel(0, true, false, lvlObj);
+    },
+    returnToMenu() {
+      returnToMainMenu();
+    },
+    setCheats(next) {
+      Object.assign(cheats, next);
+      updateCheatButtons();
+    },
+    getCheats() {
+      return { ...cheats };
+    },
+    screenToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (clientX - rect.left - viewOffsetX) / viewScale + camera.x;
+      const y = (clientY - rect.top - viewOffsetY) / viewScale + camera.y;
+      return { x, y };
+    },
+    panCamera(dxScreen, dyScreen) {
+      if (!level) return;
+      camera.x = Math.max(-120, Math.min(level.width - LOGICAL_W + 120, camera.x + dxScreen / viewScale));
+      camera.y = Math.max(-120, Math.min(level.height - LOGICAL_H + 120, camera.y + dyScreen / viewScale));
+    },
+    getCanvas() {
+      return canvas;
+    },
+    getLogicalSize() {
+      return { w: LOGICAL_W, h: LOGICAL_H };
+    }
+  };
   btnPauseLevels.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openLevelsModal('pause'); });
   btnPauseSettings.addEventListener('click', () => { pauseOverlay.classList.add('hidden'); openSettingsModal('pause'); });
   btnPauseMenu.addEventListener('click', returnToMainMenu);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070913" />
-  <title>CHRONO PRISM — 3 Локации / 9 Способностей</title>
+  <title>CHRONO PRISM — 3 Локации / Редактор уровней</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -31,21 +31,16 @@
       </div>
     </header>
 
-    <!-- Dynamic Ability Status Bar -->
-    <div id="abilityBar" class="ability-bar hidden">
-      <div id="indAbil1" class="ability-pill">
-        <span class="key-cap" id="keyCap1">E</span>
-        <span class="ability-label" id="abilLabel1">ФАЗА</span>
-      </div>
-      <div id="indAbil2" class="ability-pill">
-        <span class="key-cap" id="keyCap2">Q</span>
-        <span class="ability-label" id="abilLabel2">ЯКОРЬ</span>
-      </div>
-      <div id="indAbil3" class="ability-pill">
-        <span class="key-cap" id="keyCap3">G</span>
-        <span class="ability-label" id="abilLabel3">ГРАВ</span>
-      </div>
+    <!-- Sandbox Cheat Bar (shown in Custom / Editor Test mode) -->
+    <div id="cheatBar" class="cheat-bar hidden">
+      <button id="btnCheatGod" class="cheat-btn" type="button">GOD: ВЫКЛ</button>
+      <button id="btnCheatNoclip" class="cheat-btn" type="button">NOCLIP: ВЫКЛ</button>
+      <button id="btnCheatInf" class="cheat-btn" type="button">∞ КД: ВЫКЛ</button>
+      <button id="btnBackToEditor" class="cheat-btn cheat-back hidden" type="button">✎ В РЕДАКТОР</button>
     </div>
+
+    <!-- Dynamic Ability Status Bar (supports 0 to 9 abilities!) -->
+    <div id="abilityBar" class="ability-bar hidden"></div>
 
     <!-- Mobile Touch Controls -->
     <div id="touchControls" class="touch-controls hidden">
@@ -54,20 +49,27 @@
         <button class="t-btn t-move" data-action="right" aria-label="Вправо">▶</button>
       </div>
       <div class="touch-right">
-        <div class="touch-abilities">
-          <button id="tBtnAbil1" class="t-btn t-abil" data-action="ability1" aria-label="Способность 1">
-            <span class="t-icon" id="tIcon1">◈</span><span class="t-sub" id="tSub1">ФАЗА</span>
-          </button>
-          <button id="tBtnAbil2" class="t-btn t-abil" data-action="ability2" aria-label="Способность 2">
-            <span class="t-icon" id="tIcon2">⚓</span><span class="t-sub" id="tSub2">ЯКОРЬ</span>
-          </button>
-          <button id="tBtnAbil3" class="t-btn t-abil" data-action="ability3" aria-label="Способность 3">
-            <span class="t-icon" id="tIcon3">⇅</span><span class="t-sub" id="tSub3">ГРАВ</span>
-          </button>
-        </div>
+        <div id="touchAbilities" class="touch-abilities"></div>
         <button class="t-btn t-jump" data-action="jump" aria-label="Прыжок">▲</button>
       </div>
     </div>
+
+    <!-- Editor HUD & Palette -->
+    <div id="editorUI" class="editor-ui hidden">
+      <div class="ed-topbar">
+        <span class="ed-title">✎ РЕДАКТОР</span>
+        <span class="ed-hint">Клик/тап — поставить · Зажать — растянуть · ПКМ/Ластик — удалить · WASD — камера</span>
+        <div class="ed-top-actions">
+          <button id="btnEdTest" class="primary-btn sm-btn">▶ ТЕСТ</button>
+          <button id="btnEdSettings" class="secondary-btn sm-btn">⚙ Способности и Читы</button>
+          <button id="btnEdShare" class="secondary-btn sm-btn">💾 Сохранить / ID</button>
+          <button id="btnEdExit" class="danger-btn sm-btn">Выйти</button>
+        </div>
+      </div>
+      <div id="editorPalette" class="ed-palette"></div>
+    </div>
+
+    <div id="edStatusToast" class="ed-toast hidden"></div>
 
     <!-- Story Chapter Banner -->
     <div id="storyBanner" class="story-banner hidden">
@@ -83,7 +85,7 @@
           <span class="version-badge">v0.4</span>
         </div>
         <p class="story-box">Год 2147. Древний ИИ «ПРИЗМА» раскололся на 3 нестабильных сектора. Ты — последний Калибратор. Пройди через <strong>Разлом</strong>, <strong>Стазис</strong> и <strong>Цитадель</strong>, чтобы снова зажечь Сердце Призмы.</p>
-        <p class="subtitle">3 локации · 18 уровней · 9 уникальных способностей · чекпоинты</p>
+        <p class="subtitle">3 локации · 18 уровней · 9 уникальных способностей · редактор уровней</p>
         <div class="locations-preview">
           <div class="loc-prev-card">
             <strong class="c-cyan">Локация 1: Призматический разлом (Ур. 1–6)</strong>
@@ -102,7 +104,106 @@
           <button id="btnPlay" class="primary-btn">НОВАЯ ИГРА</button>
           <button id="btnContinue" class="secondary-btn hidden">ПРОДОЛЖИТЬ</button>
           <button id="btnStartLevels" class="secondary-btn">ЛОКАЦИИ</button>
+          <button id="btnStartEditor" class="secondary-btn ed-entry-btn">✎ РЕДАКТОР</button>
+          <button id="btnStartById" class="secondary-btn">🔗 ПО ID</button>
           <button id="btnStartSettings" class="secondary-btn">НАСТРОЙКИ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editor Level Settings, Abilities (0-9) & Cheats Modal -->
+    <div id="editorSettingsModal" class="overlay hidden">
+      <div class="modal-card">
+        <h2>Параметры уровня и способности</h2>
+        <div class="settings-section">
+          <div class="setting-row">
+            <label for="edLevelName">Название</label>
+            <input id="edLevelName" class="text-input" type="text" maxlength="28" value="Мой уровень" />
+          </div>
+          <div class="setting-row">
+            <label for="edLevelSize">Размер карты</label>
+            <select id="edLevelSize" class="select-input">
+              <option value="1600x640">Компактный (1600×640)</option>
+              <option value="1800x660">Стандарт (1800×660)</option>
+              <option value="2400x720">Большой (2400×720)</option>
+              <option value="3000x760">Огромный (3000×760)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ed-subhead">
+          <span>Способности без лимитов (выбрано: <strong id="edAbilCount">3 / 9</strong>)</span>
+          <div class="ed-mini-btns">
+            <button id="btnEdAbilNone" type="button" class="secondary-btn sm-btn">Взять 0</button>
+            <button id="btnEdAbilAll" type="button" class="secondary-btn sm-btn">Все 9</button>
+          </div>
+        </div>
+        <div id="edAbilitiesGrid" class="ed-abilities-grid"></div>
+
+        <div class="ed-subhead"><span>Читы песочницы</span></div>
+        <div class="ed-cheats-row">
+          <label class="chk-pill"><input id="edChkGod" type="checkbox" /> God Mode (бессмертие)</label>
+          <label class="chk-pill"><input id="edChkNoclip" type="checkbox" /> Noclip (сквозь стены + полёт)</label>
+          <label class="chk-pill"><input id="edChkInf" type="checkbox" /> ∞ Кулдауны и заряды</label>
+        </div>
+
+        <div class="btn-row" style="margin-top: 16px;">
+          <button id="btnEdClearLevel" type="button" class="danger-btn">Очистить карту</button>
+          <button id="btnEdCloseSettings" type="button" class="primary-btn">Применить</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editor Save / Share by Alphanumeric ID Modal -->
+    <div id="editorShareModal" class="overlay hidden">
+      <div class="modal-card">
+        <h2>Сохранение и обмен по ID</h2>
+        <p class="subtitle">ID состоит только из букв и цифр — отправь его другу!</p>
+        <div class="ed-share-box">
+          <input id="edShareIdOutput" class="text-input mono-input" type="text" readonly />
+          <div class="btn-row">
+            <button id="btnEdCopyId" type="button" class="primary-btn sm-btn">Копировать ID</button>
+            <button id="btnEdCopyLink" type="button" class="secondary-btn sm-btn">Копировать ссылку</button>
+            <button id="btnEdSaveLocal" type="button" class="secondary-btn sm-btn">Сохранить локально</button>
+          </div>
+        </div>
+
+        <div class="ed-import-box">
+          <input id="edImportIdInput" class="text-input mono-input" type="text" placeholder="Вставь ID уровня (CP1...)" />
+          <button id="btnEdLoadId" type="button" class="primary-btn sm-btn">Загрузить ID</button>
+        </div>
+
+        <div class="ed-subhead"><span>Мои сохранённые уровни</span></div>
+        <div id="edSavedList" class="ed-saved-list"></div>
+
+        <div class="btn-row" style="margin-top: 14px;">
+          <button id="btnEdCloseShare" type="button" class="secondary-btn">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Load By ID from Main Menu Modal -->
+    <div id="loadByIdModal" class="overlay hidden">
+      <div class="modal-card modal-narrow">
+        <h2>Загрузить уровень по ID</h2>
+        <p class="subtitle">Вставь буквенно-цифровой ID уровня от друга</p>
+        <input id="mainImportIdInput" class="text-input mono-input" type="text" placeholder="CP1..." style="width:100%;margin-bottom:14px;" />
+        <div class="btn-row">
+          <button id="btnPlayById" type="button" class="primary-btn">Играть</button>
+          <button id="btnEditById" type="button" class="secondary-btn">В редактор</button>
+          <button id="btnCloseLoadId" type="button" class="danger-btn">Отмена</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Editor Test Clear Modal -->
+    <div id="editorTestWinModal" class="overlay hidden">
+      <div class="modal-card modal-narrow">
+        <div class="logo-glow">✦ ТЕСТ ПРОЙДЕН! ✦</div>
+        <p id="testWinStats" class="subtitle">Время: 0с · Смертей: 0</p>
+        <div class="btn-row">
+          <button id="btnTestWinBack" type="button" class="primary-btn">Назад в редактор</button>
+          <button id="btnTestWinReplay" type="button" class="secondary-btn">Пройти ещё раз</button>
         </div>
       </div>
     </div>
@@ -186,5 +287,6 @@
   <script src="audio.js"></script>
   <script src="levels.js"></script>
   <script src="game.js"></script>
+  <script src="editor.js"></script>
 </body>
 </html>
